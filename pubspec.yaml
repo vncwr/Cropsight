@@ -1,0 +1,67 @@
+name: cropsight
+description: "CropSight — On-device rice disease diagnosis with evidence logging"
+publish_to: 'none'
+version: 1.0.0+1
+
+environment:
+  sdk: ^3.13.4
+
+dependencies:
+  flutter:
+    sdk: flutter
+
+  cupertino_icons: ^1.0.8
+
+  # On-device ML inference
+  tflite_flutter: ^0.12.1
+
+  # Camera & image
+  camera: ^0.12.1
+  image_picker: ^1.1.2
+  image: ^4.3.0
+
+  # Local storage (Community Edition — original Hive is abandoned)
+  hive_ce: ^2.10.0
+  hive_ce_flutter: ^2.2.0
+
+  # GPS / Location
+  geolocator: ^13.0.4
+
+  # Background sync
+  workmanager: ^0.10.8
+
+  # Networking
+  dio: ^5.11.1
+
+  # PDF generation & printing
+  pdf: ^3.13.1
+  printing: ^5.14.2
+
+  # Sharing
+  share_plus: ^10.0.0
+
+  # File paths
+  path_provider: ^2.1.6
+
+  # State management
+  provider: ^6.1.0
+
+  # Utilities
+  intl: ^0.19.0
+  uuid: ^4.0.0
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+  hive_ce_generator: ^1.6.0
+  build_runner: ^2.4.0
+
+flutter:
+  uses-material-design: true
+
+  assets:
+    - assets/model/
+    - assets/treatments/
+    - assets/fonts/
+    - assets/icons/

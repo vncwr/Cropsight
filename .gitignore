@@ -1,0 +1,137 @@
+# --------------------------------------------------
+# Operating System & Editors
+# --------------------------------------------------
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+ehthumbs.db
+Thumbs.db
+desktop.ini
+
+*.swp
+*.bak
+*~
+*.log
+
+.idea/
+*.iml
+*.ipr
+*.iws
+.vscode/
+!.vscode/settings.json
+!.vscode/tasks.json
+!.vscode/launch.json
+!.vscode/extensions.json
+
+# --------------------------------------------------
+# Flutter / Dart
+# --------------------------------------------------
+.dart_tool/
+.flutter-plugins
+.flutter-plugins-dependencies
+.packages
+.pub-cache/
+.pub/
+/build/
+build/
+/coverage/
+
+# Flutter symbolication / obfuscation
+app.*.symbols
+app.*.map.json
+
+# Widget preview
+.widget_preview/
+
+# --------------------------------------------------
+# Android
+# --------------------------------------------------
+**/android/.gradle/
+**/android/app/debug/
+**/android/app/profile/
+**/android/app/release/
+**/android/local.properties
+**/android/key.properties
+**/android/**/*.keystore
+**/android/**/*.jks
+**/android/.cxx/
+**/android/captures/
+GeneratedPluginRegistrant.java
+
+# --------------------------------------------------
+# iOS
+# --------------------------------------------------
+**/ios/.generated/
+**/ios/Flutter/.last_build_id
+**/ios/Flutter/Generated.xcconfig
+**/ios/Flutter/app.framework
+**/ios/Flutter/Flutter.framework
+**/ios/Flutter/Flutter.podspec
+**/ios/Pods/
+**/ios/.symlinks/
+**/ios/profile
+**/ios/Debug
+**/ios/Release
+
+# --------------------------------------------------
+# Python / Machine Learning
+# --------------------------------------------------
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+env/
+venv/
+.venv/
+ENV/
+env.bak/
+venv.bak/
+ml/venv/
+
+# Jupyter / Colab checkpoints
+.ipynb_checkpoints*/
+
+# ML Datasets (keep raw and split datasets out of Git)
+ml/data/raw/
+ml/data/splits/
+*.zip
+*.tar.gz
+*.tgz
+*.rar
+*.7z
+
+# ML heavy model checkpoints (Keras, PyTorch, SavedModel)
+ml/models/*.keras
+ml/models/*.h5
+ml/models/*.pt
+ml/models/*.pth
+ml/models/*.onnx
+ml/models/saved_model/
+*.keras
+*.h5
+
+# Keep the deployment TFLite and labels in assets tracked
+!assets/model/*.tflite
+!assets/model/*.txt
+!assets/model/.gitkeep
+
+# --------------------------------------------------
+# Backend / Node.js
+# --------------------------------------------------
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+.pnpm-debug.log*
+backend/node_modules/
+
+# Environment secrets
+.env
+.env.*
+!.env.example
+
+*.apk
+
