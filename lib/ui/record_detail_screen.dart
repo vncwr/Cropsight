@@ -9,6 +9,7 @@ import 'widgets/confidence_indicator.dart';
 import 'widgets/vector_radar_map.dart';
 import 'widgets/lesion_attention_viewer.dart';
 import 'widgets/agronomist_chat_sheet.dart';
+import 'tutorial_overlay.dart';
 
 class RecordDetailScreen extends StatefulWidget {
   final String recordId;
@@ -24,6 +25,7 @@ class _RecordDetailScreenState extends State<RecordDetailScreen> {
 
   @override
   Widget build(BuildContext context) {
+    TutorialGuide.showOnce(context, 'detail', 13, 14);
     return Consumer<LocalStorageService>(
       builder: (context, storage, child) {
         final record = storage.getRecord(widget.recordId);
@@ -47,6 +49,7 @@ class _RecordDetailScreenState extends State<RecordDetailScreen> {
             title: const Text('Diagnosis Details'),
             actions: [
               IconButton(
+                key: TutorialGuide.detailPdfBtnKey,
                 icon: const Icon(Icons.picture_as_pdf),
                 onPressed: () => PdfReportService.exportAndShareReport(record),
                 tooltip: 'Export PDF Report',

@@ -2,12 +2,14 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../storage/local_storage_service.dart';
 import '../storage/diagnosis_record.dart';
+import 'tutorial_overlay.dart';
 
 class DashboardScreen extends StatelessWidget {
   const DashboardScreen({Key? key}) : super(key: key);
 
   @override
   Widget build(BuildContext context) {
+    TutorialGuide.showOnce(context, 'dashboard', 14, 15);
     return Scaffold(
       appBar: AppBar(title: const Text('Dashboard')),
       body: Consumer<LocalStorageService>(
@@ -25,21 +27,28 @@ class DashboardScreen extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                // Summary cards
-                Row(
-                  children: [
-                    _statCard(context, 'Total Scans', '${stats['totalScans']}', Icons.document_scanner),
-                    const SizedBox(width: 12),
-                    _statCard(context, 'Diseases Found', '${stats['uniqueDiseases']}', Icons.bug_report),
-                  ],
-                ),
-                const SizedBox(height: 12),
-                Row(
-                  children: [
-                    _statCard(context, 'Avg Confidence', '${stats['avgConfidence']}%', Icons.analytics),
-                    const SizedBox(width: 12),
-                    _statCard(context, 'Avg Severity', '${stats['avgSeverity']}', Icons.warning_amber),
-                  ],
+                // Summary cards (Spotlight Target)
+                Container(
+                  key: TutorialGuide.dashboardStatsKey,
+                  child: Column(
+                    children: [
+                      Row(
+                        children: [
+                          _statCard(context, 'Total Scans', '${stats['totalScans']}', Icons.document_scanner),
+                          const SizedBox(width: 12),
+                          _statCard(context, 'Diseases Found', '${stats['uniqueDiseases']}', Icons.bug_report),
+                        ],
+                      ),
+                      const SizedBox(height: 12),
+                      Row(
+                        children: [
+                          _statCard(context, 'Avg Confidence', '${stats['avgConfidence']}%', Icons.analytics),
+                          const SizedBox(width: 12),
+                          _statCard(context, 'Avg Severity', '${stats['avgSeverity']}', Icons.warning_amber),
+                        ],
+                      ),
+                    ],
+                  ),
                 ),
 
                 const SizedBox(height: 24),

@@ -17,6 +17,7 @@ import '../localization/language_provider.dart';
 import '../ui/widgets/vector_radar_map.dart';
 import '../ui/widgets/lesion_attention_viewer.dart';
 import '../ui/widgets/agronomist_chat_sheet.dart';
+import '../ui/tutorial_overlay.dart';
 
 class ResultsScreen extends StatefulWidget {
   final File imageFile;
@@ -267,6 +268,8 @@ class _ResultsScreenState extends State<ResultsScreen> {
       );
     }
 
+    TutorialGuide.showOnce(context, 'results', 5, 12);
+
     return Scaffold(
       appBar: AppBar(
         title: const Text('Diagnosis Results'),
@@ -285,31 +288,38 @@ class _ResultsScreenState extends State<ResultsScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  // Disease & Confidence Header
-                  Consumer<LanguageProvider>(
-                    builder: (context, lang, child) {
-                      return Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            '${lang.t('disease')}: ${lang.diseaseName(_result!.label)}',
-                            style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                              fontWeight: FontWeight.bold,
-                              fontSize: 20,
-                            ),
-                          ),
-                        ],
-                      );
-                    },
+                  // Disease & Confidence Header (Spotlight Target)
+                  Container(
+                    key: TutorialGuide.resultsHeaderKey,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Consumer<LanguageProvider>(
+                          builder: (context, lang, child) {
+                            return Text(
+                              '${lang.t('disease')}: ${lang.diseaseName(_result!.label)}',
+                              style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                                fontWeight: FontWeight.bold,
+                                fontSize: 20,
+                              ),
+                            );
+                          },
+                        ),
+                        const SizedBox(height: 8),
+                        ConfidenceIndicator(confidence: _result!.confidence),
+                      ],
+                    ),
                   ),
-                  const SizedBox(height: 8),
-                  ConfidenceIndicator(confidence: _result!.confidence),
                   const SizedBox(height: 12),
-                  _buildSeveritySection(),
+                  Container(
+                    key: TutorialGuide.resultsSeverityKey,
+                    child: _buildSeveritySection(),
+                  ),
                   const SizedBox(height: 20),
 
                   // ── Prominent Noticeable View Switcher (No distracting icons) ──
                   Container(
+                    key: TutorialGuide.resultsTabsKey,
                     width: double.infinity,
                     decoration: BoxDecoration(
                       color: Colors.grey.shade200,
@@ -392,11 +402,19 @@ class _ResultsScreenState extends State<ResultsScreen> {
                   // ── Tab 0: Treatment & Care ──
                   if (_selectedTab == 0) ...[
                     if (_treatmentData != null) ...[
-                      Text('Recommended Treatment', style: Theme.of(context).textTheme.titleLarge),
-                      const SizedBox(height: 8),
-                      Text(
-                        _treatmentData!['treatment'] ?? 'No treatment info available.',
-                        style: const TextStyle(fontSize: 14.5, height: 1.4),
+                      Container(
+                        key: TutorialGuide.resultsTreatmentKey,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text('Recommended Treatment', style: Theme.of(context).textTheme.titleLarge),
+                            const SizedBox(height: 8),
+                            Text(
+                              _treatmentData!['treatment'] ?? 'No treatment info available.',
+                              style: const TextStyle(fontSize: 14.5, height: 1.4),
+                            ),
+                          ],
+                        ),
                       ),
                       const SizedBox(height: 16),
                       const Divider(),
@@ -404,7 +422,10 @@ class _ResultsScreenState extends State<ResultsScreen> {
                     _buildAISummarySection(),
                     const SizedBox(height: 16),
                     const Divider(),
-                    _buildWeatherSection(),
+                    Container(
+                      key: TutorialGuide.resultsWeatherKey,
+                      child: _buildWeatherSection(),
+                    ),
                   ],
 
                   // ── Tab 1: Forensic Analysis ──
@@ -429,6 +450,7 @@ class _ResultsScreenState extends State<ResultsScreen> {
                   // Save Button
                   const SizedBox(height: 24),
                   ElevatedButton(
+                    key: TutorialGuide.resultsSaveBtnKey,
                     onPressed: _isSaving ? null : _saveRecord,
                     style: ElevatedButton.styleFrom(minimumSize: const Size.fromHeight(50)),
                     child: _isSaving
@@ -460,31 +482,32 @@ class _ResultsScreenState extends State<ResultsScreen> {
           ],
         ),
       ),
-        floatingActionButton: FloatingActionButton.extended(
-          backgroundColor: Colors.green.shade800,
-          foregroundColor: Colors.white,
-          elevation: 4,
-          icon: const Icon(Icons.chat_bubble_outline),
-          label: const Text('Ask Agronomist'),
-          onPressed: () {
-            final tempRecord = DiagnosisRecord(
-              id: 'temp',
-              timestamp: DateTime.now().toUtc(),
-              imagePath: widget.imageFile.path,
-              cropType: 'rice',
-              diseaseClass: _result!.label,
-              confidence: _result!.confidence,
-              latitude: _position?.latitude,
-              longitude: _position?.longitude,
-              weatherData: _weatherData,
-              severityData: _severity?.toMap(),
-              summaryText: _aiSummary,
-              forensicNarrative: _forensicNarrative,
-            );
-            AgronomistChatSheet.show(context, tempRecord);
-          },
-        ),
-      );
+      floatingActionButton: FloatingActionButton.extended(
+        key: TutorialGuide.resultsAskFabKey,
+        backgroundColor: Colors.green.shade800,
+        foregroundColor: Colors.white,
+        elevation: 4,
+        icon: const Icon(Icons.chat_bubble_outline),
+        label: const Text('Ask Agronomist'),
+        onPressed: () {
+          final tempRecord = DiagnosisRecord(
+            id: 'temp',
+            timestamp: DateTime.now().toUtc(),
+            imagePath: widget.imageFile.path,
+            cropType: 'rice',
+            diseaseClass: _result!.label,
+            confidence: _result!.confidence,
+            latitude: _position?.latitude,
+            longitude: _position?.longitude,
+            weatherData: _weatherData,
+            severityData: _severity?.toMap(),
+            summaryText: _aiSummary,
+            forensicNarrative: _forensicNarrative,
+          );
+          AgronomistChatSheet.show(context, tempRecord);
+        },
+      ),
+    );
   }
 
   Widget _buildSeveritySection() {

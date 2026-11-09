@@ -6,6 +6,7 @@ import '../storage/diagnosis_record.dart';
 import 'record_detail_screen.dart';
 import 'widgets/sync_status_badge.dart';
 import '../localization/language_provider.dart';
+import 'tutorial_overlay.dart';
 
 class HistoryScreen extends StatefulWidget {
   const HistoryScreen({Key? key}) : super(key: key);
@@ -21,6 +22,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
 
   @override
   Widget build(BuildContext context) {
+    TutorialGuide.showOnce(context, 'history', 12, 13);
     final lang = Provider.of<LanguageProvider>(context);
 
     return Scaffold(
@@ -59,6 +61,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
             children: [
               // Search & Filter Header
               Container(
+                key: TutorialGuide.historyFilterKey,
                 padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
                 color: Colors.grey.shade100,
                 child: Column(

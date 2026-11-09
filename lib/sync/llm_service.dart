@@ -15,7 +15,6 @@ class LLMService {
         _groqApiKey = groqApiKey ?? const String.fromEnvironment('GROQ_API_KEY'),
         _dio = dio ?? Dio();
 
-  /// Generates a plain-language summary for the farmer.
   Future<String> generateSummary(DiagnosisRecord record, {String language = 'en'}) async {
     try {
       return await _callGroqSummary(record, language: language);
@@ -28,8 +27,6 @@ class LLMService {
     }
   }
 
-  /// Generates a forensic contamination narrative connecting diagnosis,
-  /// weather, severity, and nearby sources into a coherent causation analysis.
   Future<String> generateForensicNarrative({
     required DiagnosisRecord record,
     required SeverityResult severity,
@@ -67,7 +64,6 @@ Include:
 Keep the language simple, encouraging, and actionable. Do NOT use markdown symbols.
 ''';
 
-    // 1. Try Vercel Backend Proxy first (production secure cloud endpoint)
     try {
       final proxyResp = await _dio.post(
         _proxyUrl,
@@ -92,7 +88,7 @@ Keep the language simple, encouraging, and actionable. Do NOT use markdown symbo
       print('Proxy summary error, trying direct or fallback: $e');
     }
 
-    // 2. Direct Groq fallback if GROQ_API_KEY is available
+    
     if (_groqApiKey.isNotEmpty) {
       final response = await _dio.post(
         'https://api.groq.com/openai/v1/chat/completions',
@@ -138,7 +134,7 @@ Keep the language simple, encouraging, and actionable. Do NOT use markdown symbo
         : 'unknown';
     final windDeg = weather?['wind_deg'] ?? 'N/A';
 
-    // Build nearby sources context
+   
     String sourcesContext = 'No significant sources detected within 2km radius.';
     if (nearbySources != null && nearbySources.isNotEmpty) {
       final sourceLines = nearbySources.map((s) =>
@@ -186,7 +182,7 @@ IMPORTANT: Write in plain text only. Do NOT use markdown, asterisks, hashtags, b
 Write in professional forensic report language suitable for insurance claims or regulatory filings.
 ''';
 
-    // 1. Try Vercel Backend Proxy first (production secure cloud endpoint)
+  
     try {
       final proxyResp = await _dio.post(
         _proxyUrl,
@@ -209,7 +205,7 @@ Write in professional forensic report language suitable for insurance claims or 
       print('Proxy forensic error, trying direct or fallback: $e');
     }
 
-    // 2. Direct Groq fallback if GROQ_API_KEY is available
+   
     if (_groqApiKey.isNotEmpty) {
       final response = await _dio.post(
         'https://api.groq.com/openai/v1/chat/completions',
@@ -303,7 +299,6 @@ INSTRUCTIONS:
       {'role': 'user', 'content': userQuestion},
     ];
 
-    // 1. Try Vercel Backend Proxy first (production secure cloud endpoint)
     try {
       final proxyResp = await _dio.post(
         _proxyUrl,
@@ -326,7 +321,6 @@ INSTRUCTIONS:
       print('Proxy agronomist chat error, trying direct or fallback: $e');
     }
 
-    // 2. Direct Groq fallback if GROQ_API_KEY is available
     if (_groqApiKey.isNotEmpty) {
       try {
         final response = await _dio.post(

@@ -4,6 +4,7 @@ import 'package:image_picker/image_picker.dart';
 import 'dart:io';
 import '../main.dart';
 import 'results_screen.dart';
+import '../ui/tutorial_overlay.dart';
 
 class CameraScreen extends StatefulWidget {
   const CameraScreen({Key? key}) : super(key: key);
@@ -80,13 +81,20 @@ class _CameraScreenState extends State<CameraScreen> {
 
   @override
   Widget build(BuildContext context) {
+    if (_isCameraInitialized) {
+      TutorialGuide.showOnce(context, 'camera', 2, 4);
+    }
     return Scaffold(
       appBar: AppBar(title: const Text('Capture Image')),
       body: _isCameraInitialized
-          ? CameraPreview(_controller!)
+          ? Container(
+              key: TutorialGuide.cameraPreviewKey,
+              child: CameraPreview(_controller!),
+            )
           : const Center(child: CircularProgressIndicator()),
       bottomNavigationBar: BottomAppBar(
         child: Row(
+          key: TutorialGuide.cameraControlsKey,
           mainAxisAlignment: MainAxisAlignment.spaceEvenly,
           children: [
             IconButton(
@@ -97,7 +105,7 @@ class _CameraScreenState extends State<CameraScreen> {
               onPressed: _takePicture,
               child: const Icon(Icons.camera),
             ),
-            const SizedBox(width: 48), // Balance for back button?
+            const SizedBox(width: 48),
           ],
         ),
       ),

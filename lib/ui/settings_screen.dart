@@ -1,12 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../localization/language_provider.dart';
+import 'tutorial_overlay.dart';
 
 class SettingsScreen extends StatelessWidget {
   const SettingsScreen({Key? key}) : super(key: key);
 
   @override
   Widget build(BuildContext context) {
+    TutorialGuide.showOnce(context, 'settings', 15, 17);
     return Consumer<LanguageProvider>(
       builder: (context, lang, child) {
         return Scaffold(
@@ -15,35 +17,83 @@ class SettingsScreen extends StatelessWidget {
             children: [
               const SizedBox(height: 16),
 
-              // Language section
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16),
-                child: Text(lang.t('language'),
-                    style: Theme.of(context).textTheme.titleLarge),
+              // Language section (Spotlight Target)
+              Container(
+                key: TutorialGuide.settingsLangKey,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 16),
+                      child: Text(lang.t('language'),
+                          style: Theme.of(context).textTheme.titleLarge),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+                      child: Text(lang.t('language_desc'),
+                          style: TextStyle(color: Colors.grey[600], fontSize: 13)),
+                    ),
+                    const SizedBox(height: 8),
+                    RadioListTile<String>(
+                      title: const Text('English'),
+                      subtitle: const Text('Default language'),
+                      value: 'en',
+                      groupValue: lang.language,
+                      onChanged: (value) => lang.setLanguage(value!),
+                    ),
+                    RadioListTile<String>(
+                      title: const Text('Tagalog'),
+                      subtitle: const Text('Para sa mga magsasaka sa Pilipinas'),
+                      value: 'tl',
+                      groupValue: lang.language,
+                      onChanged: (value) => lang.setLanguage(value!),
+                    ),
+                  ],
+                ),
               ),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-                child: Text(lang.t('language_desc'),
-                    style: TextStyle(color: Colors.grey[600], fontSize: 13)),
-              ),
-              const SizedBox(height: 8),
 
-              RadioListTile<String>(
-                title: const Text('English'),
-                subtitle: const Text('Default language'),
-                value: 'en',
-                groupValue: lang.language,
-                onChanged: (value) => lang.setLanguage(value!),
-              ),
-              RadioListTile<String>(
-                title: const Text('Tagalog'),
-                subtitle: const Text('Para sa mga magsasaka sa Pilipinas'),
-                value: 'tl',
-                groupValue: lang.language,
-                onChanged: (value) => lang.setLanguage(value!),
+              const Divider(height: 24),
+
+              // Interactive Tutorial Replay
+              ListTile(
+                leading: Container(
+                  padding: const EdgeInsets.all(8),
+                  decoration: BoxDecoration(
+                    color: Colors.green.shade50,
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: const Icon(Icons.explore_outlined, color: Color(0xFF2E7D32)),
+                ),
+                title: Text(
+                  lang.isTagalog ? 'Ulitin ang Gabay sa App' : 'Replay Interactive Tutorial',
+                  style: const TextStyle(fontWeight: FontWeight.w600),
+                ),
+                subtitle: Text(
+                  lang.isTagalog
+                      ? 'I-reset at ipakita muli ang step-by-step na gabay'
+                      : 'Reset and launch the spotlight walkthrough tour',
+                  style: const TextStyle(fontSize: 12.5),
+                ),
+                trailing: const Icon(Icons.replay_rounded, color: Color(0xFF2E7D32)),
+                onTap: () async {
+                  await TutorialGuide.resetTutorial();
+                  if (context.mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(
+                        content: Text(
+                          lang.isTagalog
+                              ? 'Na-reset na ang gabay! Bumalik sa Home upang magsimula.'
+                              : 'Tutorial reset! Returning to Home screen to start the tour.',
+                        ),
+                        behavior: SnackBarBehavior.floating,
+                      ),
+                    );
+                    Navigator.of(context).popUntil((route) => route.isFirst);
+                  }
+                },
               ),
 
-              const Divider(height: 32),
+              const Divider(height: 24),
 
               // Engineering Credits & Academic Compliance
               Container(
