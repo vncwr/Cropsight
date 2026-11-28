@@ -1,17 +1,275 @@
 {
   "Bacterialblight": {
     "name": "Bacterial Leaf Blight",
+    "crop": "rice",
+    "pathogen": "Xanthomonas oryzae pv. oryzae",
     "description": "Bacterial disease caused by Xanthomonas oryzae pv. oryzae. Appears as water-soaked to yellowish stripes on leaf blades, starting from leaf tips and margins. Leaves may turn grayish-white and wilt in severe cases.",
     "treatment": "No effective chemical cure once infected. Use resistant varieties (e.g., IR64, NSIC Rc222). Avoid excessive nitrogen fertilization which increases susceptibility. Ensure proper field drainage. Remove and destroy infected crop residues. Use balanced fertilization with potassium to strengthen plant resistance."
   },
+  "RiceBlast": {
+    "name": "Rice Leaf Blast",
+    "crop": "rice",
+    "pathogen": "Magnaporthe oryzae (Pyricularia oryzae)",
+    "description": "Fungal disease producing characteristic diamond- or spindle-shaped lesions with gray-white centers and dark brown borders on rice leaves.",
+    "treatment": "Apply systemic fungicides such as tricyclazole, azoxystrobin, or isoprothiolane at early diamond-shaped lesion onset. Split nitrogen applications instead of applying heavy single doses, keep fields evenly flooded to reduce drought stress, and plant blast-resistant varieties next season."
+  },
   "Brownspot": {
     "name": "Brown Spot",
+    "crop": "rice",
+    "pathogen": "Bipolaris oryzae",
     "description": "Fungal disease caused by Bipolaris oryzae (Cochliobolus miyabeanus). Characterized by oval to circular brown lesions with gray or whitish centers on leaves. Often indicates nutrient-deficient or stressed plants.",
     "treatment": "Apply fungicides containing mancozeb, iprodione, or propiconazole at early symptom onset. Address underlying soil nutrient deficiencies, particularly potassium and silicon. Use certified disease-free seeds. Improve soil fertility with balanced NPK fertilization. Ensure proper spacing for air circulation."
   },
+  "RiceTungro": {
+    "name": "Rice Tungro Disease",
+    "crop": "rice",
+    "pathogen": "Rice tungro bacilliform & spherical viruses (RTBV / RTSV)",
+    "description": "Viral disease transmitted by green leafhoppers causing yellow-to-orange leaf discoloration starting from tips, plant stunting, and reduced tillering.",
+    "treatment": "No chemical cure exists for viral infection. Rogue and bury severely stunted yellow-orange plants early to reduce inoculum, control green leafhopper vectors using approved insecticides or light traps, practice synchronous planting, and use tungro-resistant varieties."
+  },
   "Leafsmut": {
     "name": "Leaf Smut",
+    "crop": "rice",
+    "pathogen": "Entyloma oryzae",
     "description": "Fungal disease caused by Entyloma oryzae. Appears as small, angular, slightly raised dark brown to black spots on leaves. Individual spots may be inconspicuous, but heavy infection gives leaves a dusty or sooty appearance.",
     "treatment": "Apply fungicides containing propiconazole or azoxystrobin if infection is severe. Typically a minor disease that rarely causes significant yield loss. Maintain balanced fertilization. Remove infected plant debris after harvest. Use resistant varieties where available."
+  },
+  "Blight": {
+    "name": "Northern Corn Leaf Blight",
+    "crop": "corn",
+    "pathogen": "Exserohilum turcicum",
+    "description": "Fungal foliar disease producing long, cigar-shaped gray-green to tan lesions along corn leaves, spreading rapidly during humid nights and morning dew.",
+    "treatment": "Apply foliar fungicides such as azoxystrobin, pyraclostrobin, or propiconazole at first lesion appearance, ideally before tasseling. Rotate with non-host crops for at least one season. Bury or remove infected residue after harvest. Plant tolerant hybrids in the next cycle."
+  },
+  "Common_Rust": {
+    "name": "Common Rust",
+    "crop": "corn",
+    "pathogen": "Puccinia sorghi",
+    "description": "Fungal rust characterized by scattered cinnamon-brown powdery pustules on both upper and lower corn leaf surfaces during cool, humid conditions.",
+    "treatment": "Monitor lower leaves weekly; mild infections rarely require chemical control. If pustules spread onto upper leaves before silking, apply an approved strobilurin or triazole fungicide and plant rust-resistant corn hybrids next season."
+  },
+  "Gray_Leaf_Spot": {
+    "name": "Gray Leaf Spot",
+    "crop": "corn",
+    "pathogen": "Cercospora zeae-maydis",
+    "description": "Fungal disease caused by Cercospora zeae-maydis forming narrow, rectangular gray-to-tan lesions restricted by parallel leaf veins, worsening in prolonged warm humidity.",
+    "treatment": "Apply foliar fungicides containing azoxystrobin, pyraclostrobin, or propiconazole at VT-R1 if lesions approach the ear leaf. Rotate with non-host crops for 1-2 seasons, manage infected corn residue after harvest, and plant resistant corn hybrids."
+  },
+  "Healthy": {
+    "name": "Healthy Corn Leaf",
+    "crop": "corn",
+    "pathogen": "No pathogen detected",
+    "description": "Leaf specimen appears healthy with no significant foliar lesions, pustules, or blight streaks detected.",
+    "treatment": "No chemical treatment needed. Maintain balanced NPK fertilization, proper drainage and irrigation, weed management, and weekly field scouting—especially after heavy rain or humid nights."
+  },
+  "NorthernCornLeafBlight": {
+    "name": "Northern Corn Leaf Blight",
+    "crop": "corn",
+    "pathogen": "Exserohilum turcicum",
+    "description": "Legacy alias for Blight (Northern Corn Leaf Blight).",
+    "treatment": "Apply foliar fungicides such as azoxystrobin, pyraclostrobin, or propiconazole at first lesion appearance, ideally before tasseling. Rotate with non-host crops for at least one season. Bury or remove infected residue after harvest. Plant tolerant hybrids in the next cycle."
+  },
+  "CommonRust": {
+    "name": "Common Rust",
+    "crop": "corn",
+    "pathogen": "Puccinia sorghi",
+    "description": "Legacy alias for Common_Rust.",
+    "treatment": "Monitor lower leaves weekly; mild infections rarely require chemical control. If pustules spread onto upper leaves before silking, apply an approved strobilurin or triazole fungicide and plant rust-resistant corn hybrids next season."
+  },
+  "BlackSigatoka": {
+    "name": "Sigatoka Leaf Spot",
+    "crop": "banana",
+    "pathogen": "Pseudocercospora fijiensis / P. musae",
+    "description": "Destructive fungal leaf spot starting as minute dark reddish-brown specks that elongate into necrotic streaks with yellow halos across banana fronds.",
+    "treatment": "Remove and destroy leaves with more than 50% necrotic area (deleafing). Apply protectant fungicides like mancozeb in oil emulsion, alternating with systemic triazoles (propiconazole or difenoconazole). Improve drainage and plant spacing to lower canopy humidity."
+  },
+  "BananaCordana": {
+    "name": "Cordana Leaf Spot",
+    "crop": "banana",
+    "pathogen": "Neocordana musae (Cordana musae)",
+    "description": "Fungal leaf spot producing pale brown oval lesions surrounded by bright yellow margins along banana leaf edges and midribs.",
+    "treatment": "Prune heavily spotted older leaves and clear fallen leaf debris around banana mats to reduce spore buildup. Apply protectant sprays such as mancozeb or chlorothalonil during wet months, improve drainage, and ensure adequate potassium nutrition."
+  },
+  "BananaPestalotiopsis": {
+    "name": "Pestalotiopsis Leaf Spot",
+    "crop": "banana",
+    "pathogen": "Pestalotiopsis microspora / P. palmarum",
+    "description": "Fungal leaf spot causing gray-brown irregular necrotic blotches with dark brown margins and tiny black fruiting specks on banana leaves.",
+    "treatment": "Trim and burn severely necrotic leaf margins and avoid mechanical wounding during deleafing. Apply copper oxychloride, mancozeb, or carbendazim at early symptom stages, maintain balanced NPK fertilization, and improve airflow between mats."
+  },
+  "BananaHealthy": {
+    "name": "Healthy Banana Leaf",
+    "crop": "banana",
+    "pathogen": "No pathogen detected",
+    "description": "Banana frond appears healthy with uniform green tissue and no active Sigatoka, Cordana, or Pestalotiopsis lesions.",
+    "treatment": "No disease treatment is needed. Keep banana mats well-drained, remove senescent lower leaves routinely, maintain balanced potassium-rich fertilization, and scout weekly during rainy weather."
+  },
+  "CassavaBacterialBlight": {
+    "name": "Cassava Bacterial Blight",
+    "crop": "cassava",
+    "pathogen": "Xanthomonas axonopodis pv. manihotis",
+    "description": "Bacterial disease producing angular water-soaked leaf spots that turn brown, followed by leaf wilting, gum exudates, and stem dieback.",
+    "treatment": "Prune and destroy blighted shoots and sanitize cutting knives with bleach or alcohol between plants. Plant disease-free stem cuttings from resistant cultivars, avoid working in wet fields to prevent splash spread, and rotate out of cassava for at least one season."
+  },
+  "CassavaBrownStreak": {
+    "name": "Cassava Brown Streak Disease",
+    "crop": "cassava",
+    "pathogen": "Cassava brown streak ipomovirus (CBSV)",
+    "description": "Viral disease causing feathery yellow chlorosis along secondary leaf veins, brown stem streaks, and dry brown corky necrosis inside storage roots.",
+    "treatment": "No chemical cure exists for viral infection. Rogue and destroy symptomatic plants immediately, source certified virus-free stem cuttings from tolerant varieties, control whitefly vectors, and harvest early if root necrosis risk is high."
+  },
+  "CassavaGreenMottle": {
+    "name": "Cassava Green Mottle",
+    "crop": "cassava",
+    "pathogen": "Cassava green mottle nepovirus (CGMV)",
+    "description": "Viral disease causing faint green-yellow mottling, mild leaf puckering, and distorted margins on young cassava foliage.",
+    "treatment": "Uproot and destroy severely mottled plants (roguing) and never take stem cuttings from symptomatic stools. Replant with clean, certified planting stakes, control sap-sucking insect vectors, and keep weeds cleared around field edges."
+  },
+  "CassavaMosaic": {
+    "name": "Cassava Mosaic Disease",
+    "crop": "cassava",
+    "pathogen": "Cassava mosaic begomovirus",
+    "description": "Viral disease causing yellow-green mosaic mottling, leaf curling, and stunted growth, transmitted by whiteflies and infected stem cuttings.",
+    "treatment": "Uproot and destroy infected plants (roguing) since viral infections have no chemical cure. Plant virus-free, resistant stem cuttings. Control whitefly populations with yellow sticky traps or approved insecticides and avoid moving cuttings from affected plots."
+  },
+  "CassavaHealthy": {
+    "name": "Healthy Cassava Leaf",
+    "crop": "cassava",
+    "pathogen": "No pathogen detected",
+    "description": "Cassava foliage appears healthy with no mosaic distortion, angular blight spots, or chlorotic vein streaking.",
+    "treatment": "No disease treatment is needed. Continue selecting clean stakes from healthy plants, monitor weekly for whiteflies and mites, and maintain weed-free ridges with good drainage."
+  },
+  "Anthracnose": {
+    "name": "Mango Anthracnose",
+    "crop": "mango",
+    "pathogen": "Colletotrichum gloeosporioides",
+    "description": "Fungal disease producing sunken dark brown-to-black spots on mango leaves, panicles, and fruit, accelerating sharply during wet flowering periods.",
+    "treatment": "Prune dense canopy to improve airflow and sunlight penetration. Apply protectant fungicides (mancozeb, copper oxychloride, or azoxystrobin) from flush and flower induction through fruit set. Remove fallen infected leaves and fruit, and avoid overhead irrigation."
+  },
+  "MangoBacterialCanker": {
+    "name": "Mango Bacterial Canker",
+    "crop": "mango",
+    "pathogen": "Xanthomonas citri pv. mangiferaeindicae",
+    "description": "Bacterial disease causing angular, raised water-soaked black leaf spots bounded by veins with yellow halos and cracked cankers on twigs.",
+    "treatment": "Prune and burn infected twigs and leaves during dry weather and disinfect pruning shears between cuts. Apply copper hydroxide or copper oxychloride sprays before rainy periods, and establish windbreaks to reduce leaf wounding."
+  },
+  "MangoCuttingWeevil": {
+    "name": "Mango Leaf Cutting Weevil",
+    "crop": "mango",
+    "pathogen": "Deporaus marginatus (insect pest)",
+    "description": "Insect pest whose adults cleanly sever young mango leaves near the base after egg-laying, stripping new flushes rapidly.",
+    "treatment": "Collect and destroy freshly severed young leaves on the orchard floor before larvae pupate in the soil. During new leaf flush, apply an approved contact insecticide (such as lambda-cyhalothrin or carbaryl) or neem-based spray targeting adult weevils."
+  },
+  "MangoDieBack": {
+    "name": "Mango Die Back",
+    "crop": "mango",
+    "pathogen": "Lasiodiplodia theobromae",
+    "description": "Fungal disease causing progressive drying and browning of twigs and leaves from the tips downward with internal vascular browning.",
+    "treatment": "Prune affected branches 10–15 cm below visible brown wood discoloration and burn the prunings. Seal cut surfaces with copper oxychloride paste, apply systemic fungicide (thiophanate-methyl or carbendazim) if widespread, and prevent drought stress."
+  },
+  "MangoGallMidge": {
+    "name": "Mango Leaf Gall Midge",
+    "crop": "mango",
+    "pathogen": "Procontarinia matteiana (insect pest)",
+    "description": "Tiny fly pest whose larvae induce raised wart-like green-to-brown galls across mango leaf blades, weakening photosynthesis.",
+    "treatment": "Prune heavily galled shoots and rake fallen leaves to reduce overwintering larvae. Time neem oil or approved systemic insecticide sprays right as new tender flushes emerge, and avoid excessive nitrogen that prolongs soft flush stages."
+  },
+  "MangoPowderyMildew": {
+    "name": "Mango Powdery Mildew",
+    "crop": "mango",
+    "pathogen": "Oidium mangiferae",
+    "description": "Fungal disease coating young mango leaves, shoots, and flower panicles in powdery white-gray mycelium that causes leaf curl and blossom drop.",
+    "treatment": "Apply wettable sulfur, potassium bicarbonate, or triazole fungicides (hexaconazole or myclobutanil) at first white powdery patches on young leaves or panicles. Prune overcrowded branches for sunlight and airflow, and avoid spraying sulfur during peak midday heat."
+  },
+  "MangoSootyMould": {
+    "name": "Mango Sooty Mould",
+    "crop": "mango",
+    "pathogen": "Capnodium / Meliola spp. (secondary to sap-sucking insects)",
+    "description": "Superficial black velvety fungal layer growing on sugary honeydew excreted by mango hoppers, scales, or mealybugs, blocking sunlight.",
+    "treatment": "Control the honeydew-producing insects first (mango hoppers, mealybugs, and scale insects) using horticultural oil, neem oil, or approved insecticides. Wash off black fungal crusts with mild soap or starch spray and prune canopy for better sunlight."
+  },
+  "MangoHealthy": {
+    "name": "Healthy Mango Leaf",
+    "crop": "mango",
+    "pathogen": "No pathogen detected",
+    "description": "Mango leaf appears clean and healthy with no anthracnose spots, galls, mildew powder, or sooty coating.",
+    "treatment": "No disease treatment is needed. Maintain annual post-harvest canopy pruning, orchard floor sanitation, balanced fertilization, and weekly scouting during new flush and flowering stages."
+  },
+  "TomatoBacterialSpot": {
+    "name": "Tomato Bacterial Spot",
+    "crop": "tomato",
+    "pathogen": "Xanthomonas perforans / X. vesicatoria",
+    "description": "Bacterial disease producing small, water-soaked dark brown-to-black leaf spots that coalesce and cause yellowing and defoliation.",
+    "treatment": "Remove lower infected leaves and avoid overhead watering or handling wet foliage. Apply fixed copper bactericide mixed with mancozeb on a 7-day protectant schedule, use certified disease-free seed, and rotate away from solanaceous crops for 2–3 years."
+  },
+  "EarlyBlight": {
+    "name": "Tomato Early Blight",
+    "crop": "tomato",
+    "pathogen": "Alternaria solani",
+    "description": "Fungal disease forming dark brown target-like concentric rings on older lower tomato leaves surrounded by yellowing tissue.",
+    "treatment": "Prune lower infected leaves and mulch the soil to prevent splash. Apply chlorothalonil, mancozeb, or copper fungicides every 7–10 days. Water at the base, not the foliage. Rotate away from solanaceous crops."
+  },
+  "TomatoLateBlight": {
+    "name": "Tomato Late Blight",
+    "crop": "tomato",
+    "pathogen": "Phytophthora infestans",
+    "description": "Rapidly destructive oomycete disease producing large dark water-soaked greenish-black blotches with white fuzzy growth on undersides during cool wet weather.",
+    "treatment": "Act immediately: remove and bag heavily blighted foliage or whole plants so spores do not spread. Spray oomycete-targeted fungicides (mancozeb, chlorothalonil, cymoxanil, or metalaxyl-M mixtures) before rain, stake plants for airflow, and avoid wet foliage overnight."
+  },
+  "TomatoLeafMold": {
+    "name": "Tomato Leaf Mold",
+    "crop": "tomato",
+    "pathogen": "Passalora fulva (Fulvia fulva)",
+    "description": "Fungal disease causing pale green-to-yellow patches on upper leaf surfaces with velvety olive-green to grayish-purple mold underneath.",
+    "treatment": "Reduce canopy humidity by pruning lower suckers, widening spacing, and venting greenhouses or tunnels. Water at soil level in the morning and apply chlorothalonil, mancozeb, or copper fungicide if olive-green mold spreads upward."
+  },
+  "TomatoSeptoriaLeafSpot": {
+    "name": "Tomato Septoria Leaf Spot",
+    "crop": "tomato",
+    "pathogen": "Septoria lycopersici",
+    "description": "Fungal disease creating numerous small circular spots with dark brown borders and tan-gray centers dotted with tiny black pycnidia on lower leaves.",
+    "treatment": "Strip infected bottom leaves cleanly, mulch beds to block soil splash, and stake plants off the ground. Apply protectant fungicides (chlorothalonil, mancozeb, or copper) every 7–10 days during rainy weather and remove all crop debris after harvest."
+  },
+  "TomatoSpiderMites": {
+    "name": "Two-Spotted Spider Mites",
+    "crop": "tomato",
+    "pathogen": "Tetranychus urticae (mite pest)",
+    "description": "Tiny sap-sucking arachnid pests causing fine yellow stippling, bronzing, and delicate silken webbing on tomato leaf undersides in hot dry weather.",
+    "treatment": "Wash leaf undersides thoroughly with a firm water spray and apply insecticidal soap, neem oil, or wettable sulfur targeting undersides of leaves. For heavy webbing outbreaks, use an approved miticide (abamectin or spiromesifen) and avoid drought stress."
+  },
+  "TomatoTargetSpot": {
+    "name": "Tomato Target Spot",
+    "crop": "tomato",
+    "pathogen": "Corynespora cassiicola",
+    "description": "Fungal disease forming small brown water-soaked lesions that expand into dark necrotic spots with subtle concentric rings and yellow halos.",
+    "treatment": "Prune dense lower foliage to accelerate leaf drying and avoid overhead irrigation. Apply protectant or systemic fungicides (chlorothalonil, mancozeb, or azoxystrobin) on a 7–10 day rotation, and clear plant debris after harvest."
+  },
+  "TomatoMosaicVirus": {
+    "name": "Tomato Mosaic Virus",
+    "crop": "tomato",
+    "pathogen": "Tomato mosaic tobamovirus (ToMV)",
+    "description": "Mechanically transmitted viral disease causing light-and-dark green mottling, narrow fern-like leaf distortion, and stunted plant growth.",
+    "treatment": "No chemical cure exists. Rogue and destroy infected plants immediately, wash hands and pruning tools with soap or 10% skim milk / bleach solution (avoid tobacco handling before touching plants), and plant ToMV-resistant tomato varieties next season."
+  },
+  "TomatoYellowLeafCurl": {
+    "name": "Tomato Yellow Leaf Curl Virus",
+    "crop": "tomato",
+    "pathogen": "Tomato yellow leaf curl begomovirus (TYLCV)",
+    "description": "Whitefly-transmitted viral disease causing upward cupping and curling of young tomato leaves, yellowing leaf margins, and severe stunting.",
+    "treatment": "No chemical cure exists once infected. Rogue young symptomatic plants early, suppress silverleaf whiteflies with yellow sticky traps, insect-proof seedling nets, and approved insecticides, and choose TYLCV-tolerant hybrids."
+  },
+  "TomatoHealthy": {
+    "name": "Healthy Tomato Leaf",
+    "crop": "tomato",
+    "pathogen": "No pathogen detected",
+    "description": "Tomato leaf appears healthy with vibrant green foliage and no blight, leaf spots, viral curling, or mite stippling.",
+    "treatment": "No disease treatment is needed. Keep plants trellised with good airflow, water at the soil base in the morning, mulch to limit soil splash, and scout leaf undersides weekly."
+  },
+  "SweetPotatoScab": {
+    "name": "Sweet Potato Scab",
+    "crop": "sweetpotato",
+    "pathogen": "Elsinoë batatas",
+    "description": "Fungal disease causing small corky, raised brown scabs along sweet potato veins, petioles, and stems, leading to leaf distortion.",
+    "treatment": "Use clean, scab-free vine cuttings from certified nurseries. Remove heavily infected vines. Apply copper-based or mancozeb fungicides during prolonged wet periods. Rotate with non-host crops for 2–3 seasons."
   }
 }

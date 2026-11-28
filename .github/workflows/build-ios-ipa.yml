@@ -1,9 +1,9 @@
-name: Build iOS IPA & Android APK
+name: Build iOS IPA (CropSight v2)
 
 on:
   workflow_dispatch:
   push:
-    branches: [ main, master ]
+    branches: [ main, master, build-ios-* ]
 
 jobs:
   build-ios-ipa:
@@ -22,18 +22,31 @@ jobs:
       - name: Install Flutter dependencies
         run: flutter pub get
 
+      - name: Run Flutter unit tests
+        run: flutter test
+
       - name: Build unsigned iOS release app
         run: flutter build ios --release --no-codesign
 
-      - name: Package Runner.app into CropSight-v1.ipa
+      - name: Verify unified TFLite model and assets inside Runner.app
         run: |
-          mkdir -p Payload
-          cp -r build/ios/iphoneos/Runner.app Payload/
-          zip -r -9 CropSight-v1.ipa Payload
+          ASSETS_DIR="build/ios/iphoneos/Runner.app/Frameworks/App.framework/flutter_assets"
+          test -f "$ASSETS_DIR/assets/model/cropsight_unified_model.tflite"
+          test -f "$ASSETS_DIR/assets/model/cropsight_unified_labels.txt"
+          test -f "$ASSETS_DIR/assets/icons/cropsight_logo_v2.png"
+          echo "Verified unified model, labels, and cleaned logo inside Runner.app"
 
-      - name: Upload CropSight-v1.ipa artifact
+      - name: Package Runner.app into CropSight-v2.ipa
+        run: |
+          rm -rf Payload CropSight-v2.ipa
+          mkdir -p Payload
+          cp -R build/ios/iphoneos/Runner.app Payload/
+          zip -r -9 CropSight-v2.ipa Payload
+          ls -lh CropSight-v2.ipa
+
+      - name: Upload CropSight-v2.ipa artifact
         uses: actions/upload-artifact@v4
         with:
-          name: CropSight-v1-ipa
-          path: CropSight-v1.ipa
+          name: CropSight-v2-ipa
+          path: CropSight-v2.ipa
           retention-days: 30

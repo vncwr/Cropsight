@@ -1,5 +1,4 @@
 import 'package:flutter/foundation.dart';
-import 'package:hive_ce/hive.dart';
 import 'package:hive_ce_flutter/hive_flutter.dart';
 import 'diagnosis_record.dart';
 
@@ -23,14 +22,22 @@ class LocalStorageService extends ChangeNotifier {
     notifyListeners();
   }
 
+  Future<void> deleteRecord(String id) async {
+    final box = Hive.box<Map>(boxName);
+    await box.delete(id);
+    notifyListeners();
+  }
+
   List<DiagnosisRecord> getRecords() {
+    if (!Hive.isBoxOpen(boxName)) return [];
     final box = Hive.box<Map>(boxName);
     final records = box.values.map((e) => DiagnosisRecord.fromMap(e)).toList();
     records.sort((a, b) => b.timestamp.compareTo(a.timestamp));
     return records;
   }
-  
+
   DiagnosisRecord? getRecord(String id) {
+    if (!Hive.isBoxOpen(boxName)) return null;
     final box = Hive.box<Map>(boxName);
     final data = box.get(id);
     if (data != null) {

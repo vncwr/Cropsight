@@ -27,9 +27,9 @@
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>NSCameraUsageDescription</key>
-	<string>CropSight needs camera access to capture rice leaf photos for on-device disease diagnosis.</string>
+	<string>CropSight needs camera access to capture crop leaf photos for on-device disease diagnosis.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
-	<string>CropSight needs photo library access so you can select existing rice leaf photos for diagnosis.</string>
+	<string>CropSight needs photo library access so you can select existing crop leaf photos for diagnosis.</string>
 	<key>NSPhotoLibraryAddUsageDescription</key>
 	<string>CropSight saves diagnostic reports and leaf images to your library when requested.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
