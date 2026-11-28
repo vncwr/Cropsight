@@ -1,36 +1,45 @@
+import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:geolocator/geolocator.dart';
 import 'package:provider/provider.dart';
 import 'package:uuid/uuid.dart';
-import 'package:geolocator/geolocator.dart';
-import 'dart:convert';
-import 'package:flutter/services.dart';
-import 'inference_service.dart';
-import 'severity_service.dart';
+import '../localization/language_provider.dart';
+import '../models/crop_catalog.dart';
+import '../providers/crop_provider.dart';
 import '../storage/diagnosis_record.dart';
 import '../storage/local_storage_service.dart';
-import '../ui/widgets/confidence_indicator.dart';
-import '../sync/weather_service.dart';
-import '../sync/llm_service.dart';
 import '../sync/geospatial_service.dart';
-import '../localization/language_provider.dart';
-import '../ui/widgets/vector_radar_map.dart';
-import '../ui/widgets/lesion_attention_viewer.dart';
-import '../ui/widgets/agronomist_chat_sheet.dart';
+import '../sync/llm_service.dart';
+import '../sync/weather_service.dart';
+import '../ui/pdf_preview_screen.dart';
+import '../ui/theme/cropsight_theme.dart';
 import '../ui/tutorial_overlay.dart';
+import '../ui/widgets/agronomist_chat_sheet.dart';
+import '../ui/widgets/cs_components.dart';
+import '../ui/widgets/diagnosis_view.dart';
+import 'inference_service.dart';
+import 'leaf_validation_service.dart';
+import 'severity_service.dart';
 
 class ResultsScreen extends StatefulWidget {
   final File imageFile;
+  final String? cropId;
 
-  const ResultsScreen({Key? key, required this.imageFile}) : super(key: key);
+  const ResultsScreen({
+    super.key,
+    required this.imageFile,
+    this.cropId,
+  });
 
   @override
-  _ResultsScreenState createState() => _ResultsScreenState();
+  State<ResultsScreen> createState() => _ResultsScreenState();
 }
 
 class _ResultsScreenState extends State<ResultsScreen> {
   InferenceResult? _result;
-  Map<String, dynamic>? _treatmentData;
+  String? _treatmentText;
   Map<String, dynamic>? _weatherData;
   SeverityResult? _severity;
   List<Map<String, dynamic>>? _nearbySources;
@@ -45,39 +54,57 @@ class _ResultsScreenState extends State<ResultsScreen> {
   bool _isLoadingSummary = true;
   bool _isLoadingForensic = true;
   bool _isSaving = false;
-  int _selectedTab = 0; // 0 = Treatment & Care, 1 = Forensic Analysis
+
+  final String _draftId = const Uuid().v4();
+  final DateTime _capturedAt = DateTime.now().toUtc();
 
   @override
   void initState() {
     super.initState();
-    _analyzeImage();
+    _analyzeImage(widget.cropId);
   }
 
-  Future<void> _analyzeImage() async {
+  Future<void> _analyzeImage(
+    String? targetCropId, {
+    bool bypassCropMismatch = false,
+  }) async {
     try {
-      final result = await InferenceService.runInference(widget.imageFile);
+      final result = targetCropId == null
+          ? await InferenceService.runAutoInference(widget.imageFile)
+          : await InferenceService.runInferenceForCrop(
+              widget.imageFile,
+              targetCropId,
+              bypassCropMismatch: bypassCropMismatch,
+            );
 
-      try {
-        final String jsonString = await rootBundle.loadString('assets/treatments/treatment_lookup.json');
-        final Map<String, dynamic> data = jsonDecode(jsonString);
-        _treatmentData = data[result.label];
-      } catch (e) {
-        print('Treatment load error: $e');
+      // Stop before weather/Overpass/LLM if non-leaf, uncertain, or crop mismatch.
+      if (result.isRejected || result.hasCropMismatch) {
+        if (mounted) {
+          setState(() {
+            _result = result;
+            _isAnalyzing = false;
+            _isLoadingWeather = false;
+            _isLoadingSeverity = false;
+            _isLoadingSources = false;
+            _isLoadingSummary = false;
+            _isLoadingForensic = false;
+          });
+        }
+        return;
       }
 
-      if (mounted) {
-        setState(() {
-          _result = result;
-          _isAnalyzing = false;
-        });
-      }
-
-      _fetchEnvironmentalData(result);
+      await _acceptAndLoadDetails(result);
     } catch (e) {
-      print('Analysis error: $e');
+      debugPrint('Analysis error: $e');
       if (mounted) {
         setState(() {
-          _result = InferenceResult("Bacterialblight", 0.88);
+          _result = InferenceResult(
+            'NotALeaf',
+            0.0,
+            cropId: targetCropId ?? 'rice',
+            status: ScanStatus.rejectedNotLeaf,
+            rejectReason: LeafRejectReason.decodeFailed,
+          );
           _isAnalyzing = false;
           _isLoadingWeather = false;
           _isLoadingSeverity = false;
@@ -89,33 +116,101 @@ class _ResultsScreenState extends State<ResultsScreen> {
     }
   }
 
+  Future<void> _acceptAndLoadDetails(InferenceResult accepted) async {
+    if (mounted) {
+      await Provider.of<CropProvider>(context, listen: false)
+          .setCrop(accepted.cropId);
+    }
+    String? loadedTreatment;
+    try {
+      final jsonString = await rootBundle
+          .loadString('assets/treatments/treatment_lookup.json');
+      final data = jsonDecode(jsonString) as Map<String, dynamic>;
+      final entry = data[accepted.label] as Map<String, dynamic>?;
+      loadedTreatment = entry?['treatment'] as String?;
+    } catch (e) {
+      debugPrint('Treatment load error: $e');
+    }
+    loadedTreatment ??= CropCatalog.diseaseById(accepted.label)?.defaultTreatment;
+
+    if (mounted) {
+      setState(() {
+        _result = InferenceResult(
+          accepted.label,
+          accepted.confidence,
+          cropId: accepted.cropId,
+          isBetaModel: accepted.isBetaModel,
+          status: ScanStatus.valid,
+          leafMetrics: accepted.leafMetrics,
+          normalizedEntropy: accepted.normalizedEntropy,
+        );
+        _treatmentText = loadedTreatment;
+        _isAnalyzing = false;
+        _isLoadingWeather = true;
+        _isLoadingSeverity = true;
+        _isLoadingSources = true;
+        _isLoadingSummary = true;
+        _isLoadingForensic = true;
+      });
+    }
+
+    await _fetchEnvironmentalData(_result!);
+  }
+
+  Future<void> _switchToSuggestedCrop(ModelPredictionSummary alt) async {
+    final cropProvider = Provider.of<CropProvider>(context, listen: false);
+    await cropProvider.setCrop(alt.cropId);
+    final accepted = InferenceResult(
+      alt.label,
+      alt.confidence,
+      cropId: alt.cropId,
+      isBetaModel: alt.isBetaModel,
+      status: ScanStatus.valid,
+      leafMetrics: _result?.leafMetrics,
+      normalizedEntropy: alt.normalizedEntropy,
+    );
+    await _acceptAndLoadDetails(accepted);
+  }
+
+  Future<void> _continueWithSelectedCrop() async {
+    final current = _result;
+    if (current == null) return;
+    final accepted = InferenceResult(
+      current.label,
+      current.confidence,
+      cropId: current.cropId,
+      isBetaModel: current.isBetaModel,
+      status: ScanStatus.valid,
+      leafMetrics: current.leafMetrics,
+      normalizedEntropy: current.normalizedEntropy,
+    );
+    await _acceptAndLoadDetails(accepted);
+  }
+
   Future<void> _fetchEnvironmentalData(InferenceResult result) async {
-    // 1. Instantly compute initial baseline severity so the user sees severity right away!
     _computeSeverity(result);
 
-    // 2. Get GPS with a strict 3-second timeout to prevent emulator/network hanging
     try {
-      bool serviceEnabled = await Geolocator.isLocationServiceEnabled();
+      final serviceEnabled = await Geolocator.isLocationServiceEnabled();
       if (serviceEnabled) {
-        LocationPermission permission = await Geolocator.checkPermission();
+        var permission = await Geolocator.checkPermission();
         if (permission == LocationPermission.denied) {
           permission = await Geolocator.requestPermission();
         }
-        if (permission == LocationPermission.whileInUse || permission == LocationPermission.always) {
-          // Fast check: get last known position first (instantaneous cache)
+        if (permission == LocationPermission.whileInUse ||
+            permission == LocationPermission.always) {
           _position = await Geolocator.getLastKnownPosition();
-
-          // If no cache, request current with 3s timeout
           _position ??= await Geolocator.getCurrentPosition(
-            timeLimit: const Duration(seconds: 3),
+            locationSettings: const LocationSettings(
+              timeLimit: Duration(seconds: 3),
+            ),
           );
         }
       }
     } catch (e) {
-      print('GPS acquisition timeout/error: $e');
+      debugPrint('GPS acquisition timeout/error: $e');
     }
 
-    // Default fallback coordinates if GPS is unavailable/slow (Muñoz, Nueva Ecija - PhilRice Agricultural Center)
     _position ??= Position(
       latitude: 15.6725,
       longitude: 120.8911,
@@ -129,19 +224,17 @@ class _ResultsScreenState extends State<ResultsScreen> {
       speedAccuracy: 0,
     );
 
-    // 3. Fetch weather and nearby sources in parallel with timeouts
     await Future.wait([
       _fetchWeather(),
       _fetchNearbySources(),
     ]);
 
-    // 4. Update severity with real weather data (humidity, wind, temp)
     _computeSeverity(result);
 
-    // 5. Read language setting
-    final lang = mounted ? Provider.of<LanguageProvider>(context, listen: false).language : 'en';
+    final lang = mounted
+        ? Provider.of<LanguageProvider>(context, listen: false).language
+        : 'en';
 
-    // 6. Fetch AI summary and forensic narrative in parallel
     await Future.wait([
       _fetchAISummary(result, language: lang),
       _fetchForensicNarrative(result, language: lang),
@@ -151,14 +244,19 @@ class _ResultsScreenState extends State<ResultsScreen> {
   Future<void> _fetchWeather() async {
     try {
       if (_position != null) {
-        final weatherService = WeatherService();
-        final data = await weatherService.fetchWeather(_position!.latitude, _position!.longitude);
-        if (mounted) setState(() { _weatherData = data; _isLoadingWeather = false; });
-      } else {
-        if (mounted) setState(() => _isLoadingWeather = false);
+        final data = await WeatherService()
+            .fetchWeather(_position!.latitude, _position!.longitude);
+        if (mounted) {
+          setState(() {
+            _weatherData = data;
+            _isLoadingWeather = false;
+          });
+        }
+      } else if (mounted) {
+        setState(() => _isLoadingWeather = false);
       }
     } catch (e) {
-      print('Weather error: $e');
+      debugPrint('Weather error: $e');
       if (mounted) setState(() => _isLoadingWeather = false);
     }
   }
@@ -166,14 +264,19 @@ class _ResultsScreenState extends State<ResultsScreen> {
   Future<void> _fetchNearbySources() async {
     try {
       if (_position != null) {
-        final geoService = GeospatialService();
-        final sources = await geoService.fetchNearbySources(_position!.latitude, _position!.longitude);
-        if (mounted) setState(() { _nearbySources = sources; _isLoadingSources = false; });
-      } else {
-        if (mounted) setState(() => _isLoadingSources = false);
+        final sources = await GeospatialService()
+            .fetchNearbySources(_position!.latitude, _position!.longitude);
+        if (mounted) {
+          setState(() {
+            _nearbySources = sources;
+            _isLoadingSources = false;
+          });
+        }
+      } else if (mounted) {
+        setState(() => _isLoadingSources = false);
       }
     } catch (e) {
-      print('Geospatial error: $e');
+      debugPrint('Geospatial error: $e');
       if (mounted) setState(() => _isLoadingSources = false);
     }
   }
@@ -187,59 +290,61 @@ class _ResultsScreenState extends State<ResultsScreen> {
     if (mounted) setState(() => _isLoadingSeverity = false);
   }
 
-  Future<void> _fetchAISummary(InferenceResult result, {String language = 'en'}) async {
+  Future<void> _fetchAISummary(
+    InferenceResult result, {
+    String language = 'en',
+  }) async {
     try {
-      final tempRecord = DiagnosisRecord(
-        id: 'temp', timestamp: DateTime.now().toUtc(),
-        imagePath: widget.imageFile.path, cropType: 'rice',
-        diseaseClass: result.label, confidence: result.confidence,
-        weatherData: _weatherData,
-      );
-      final llmService = LLMService();
-      final summary = await llmService.generateSummary(tempRecord, language: language);
-      if (mounted) setState(() { _aiSummary = summary; _isLoadingSummary = false; });
+      final summary = await LLMService()
+          .generateSummary(_buildCurrentRecord(), language: language);
+      if (mounted) {
+        setState(() {
+          _aiSummary = summary;
+          _isLoadingSummary = false;
+        });
+      }
     } catch (e) {
-      print('AI summary error: $e');
+      debugPrint('AI summary error: $e');
       if (mounted) setState(() => _isLoadingSummary = false);
     }
   }
 
-  Future<void> _fetchForensicNarrative(InferenceResult result, {String language = 'en'}) async {
+  Future<void> _fetchForensicNarrative(
+    InferenceResult result, {
+    String language = 'en',
+  }) async {
     if (_severity == null) {
       if (mounted) setState(() => _isLoadingForensic = false);
       return;
     }
     try {
-      final tempRecord = DiagnosisRecord(
-        id: 'temp', timestamp: DateTime.now().toUtc(),
-        imagePath: widget.imageFile.path, cropType: 'rice',
-        diseaseClass: result.label, confidence: result.confidence,
-        latitude: _position?.latitude, longitude: _position?.longitude,
-        weatherData: _weatherData,
-      );
-      final llmService = LLMService();
-      final narrative = await llmService.generateForensicNarrative(
-        record: tempRecord, severity: _severity!, nearbySources: _nearbySources,
+      final narrative = await LLMService().generateForensicNarrative(
+        record: _buildCurrentRecord(),
+        severity: _severity!,
+        nearbySources: _nearbySources,
         language: language,
       );
-      if (mounted) setState(() { _forensicNarrative = narrative; _isLoadingForensic = false; });
+      if (mounted) {
+        setState(() {
+          _forensicNarrative = narrative;
+          _isLoadingForensic = false;
+        });
+      }
     } catch (e) {
-      print('Forensic narrative error: $e');
+      debugPrint('Forensic narrative error: $e');
       if (mounted) setState(() => _isLoadingForensic = false);
     }
   }
 
-  Future<void> _saveRecord() async {
-    if (!mounted || _isSaving) return;
-    setState(() => _isSaving = true);
-
-    final record = DiagnosisRecord(
-      id: const Uuid().v4(),
-      timestamp: DateTime.now().toUtc(),
+  DiagnosisRecord _buildCurrentRecord() {
+    final res = _result!;
+    return DiagnosisRecord(
+      id: _draftId,
+      timestamp: _capturedAt,
       imagePath: widget.imageFile.path,
-      cropType: 'rice',
-      diseaseClass: _result!.label,
-      confidence: _result!.confidence,
+      cropType: res.cropId,
+      diseaseClass: res.label,
+      confidence: res.confidence,
       latitude: _position?.latitude,
       longitude: _position?.longitude,
       weatherData: _weatherData,
@@ -249,391 +354,591 @@ class _ResultsScreenState extends State<ResultsScreen> {
       severityData: _severity?.toMap(),
       nearbySources: _nearbySources,
       forensicNarrative: _forensicNarrative,
+      treatmentText: _treatmentText,
+      isBetaModel: res.isBetaModel,
     );
+  }
 
+  Future<void> _saveRecord() async {
+    if (!mounted || _isSaving || _result == null) return;
+    setState(() => _isSaving = true);
+
+    final record = _buildCurrentRecord();
     final storage = Provider.of<LocalStorageService>(context, listen: false);
+    final lang = Provider.of<LanguageProvider>(context, listen: false);
     await storage.saveRecord(record);
 
     if (mounted) {
+      final msg = lang.t('saved_toast');
       Navigator.popUntil(context, (route) => route.isFirst);
+      showCsToast(context, msg);
     }
   }
 
-  @override
-  Widget build(BuildContext context) {
-    if (_isAnalyzing) {
-      return Scaffold(
-        appBar: AppBar(title: const Text('Analyzing...')),
-        body: const Center(child: CircularProgressIndicator()),
-      );
+  String _rejectionDescription(LanguageProvider lang, InferenceResult res) {
+    if (res.status == ScanStatus.uncertainScan) {
+      final crop = CropCatalog.cropById(res.cropId).label(lang.isTagalog);
+      final pct = (res.confidence * 100).toStringAsFixed(0);
+      return lang.isTagalog
+          ? 'Hindi tiyak ang AI sa larawang ito para sa $crop ($pct% lang ang katiyakan). Siguraduhing malinaw at malapit ang dahon ng $crop.'
+          : 'The AI model could not confidently identify a $crop leaf disease here ($pct% confidence). Frame a single $crop leaf closely in daylight.';
     }
+    switch (res.rejectReason) {
+      case LeafRejectReason.skinOrBodyPart:
+        return lang.t('reject_skin');
+      case LeafRejectReason.tooDarkOrOverexposed:
+        return lang.t('reject_lighting');
+      case LeafRejectReason.lowDetailBlank:
+        return lang.t('reject_blurry');
+      case LeafRejectReason.insufficientFoliage:
+      case LeafRejectReason.decodeFailed:
+      case null:
+        return lang.t('reject_no_foliage');
+    }
+  }
 
-    TutorialGuide.showOnce(context, 'results', 5, 12);
+  Widget _buildRejectedScaffold(LanguageProvider lang, InferenceResult res) {
+    final isUncertain = res.status == ScanStatus.uncertainScan;
+    final badgeText =
+        isUncertain ? lang.t('uncertain_badge') : lang.t('not_leaf_badge');
+    final heading =
+        isUncertain ? lang.t('uncertain_title') : lang.t('not_leaf_title');
 
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Diagnosis Results'),
-      ),
+      backgroundColor: CropSightTheme.background,
+      appBar: CsAppBar(title: lang.t('scan_check_title')),
       body: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            // ── Leaf Photo / Attention Viewer (Always visible across all tabs!) ──
-            LesionAttentionViewer(
-              imageFile: widget.imageFile,
-              diseaseClass: _result!.label,
-            ),
-            Padding(
-              padding: const EdgeInsets.all(16.0),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  // Disease & Confidence Header (Spotlight Target)
-                  Container(
-                    key: TutorialGuide.resultsHeaderKey,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Consumer<LanguageProvider>(
-                          builder: (context, lang, child) {
-                            return Text(
-                              '${lang.t('disease')}: ${lang.diseaseName(_result!.label)}',
-                              style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                                fontWeight: FontWeight.bold,
-                                fontSize: 20,
-                              ),
-                            );
-                          },
+            ClipRRect(
+              borderRadius: BorderRadius.circular(12),
+              child: SizedBox(
+                height: 220,
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    if (widget.imageFile.existsSync())
+                      Image.file(widget.imageFile, fit: BoxFit.cover)
+                    else
+                      Container(color: const Color(0xFF2B3A2C)),
+                    Container(color: Colors.black.withValues(alpha: 0.25)),
+                    Positioned(
+                      top: 12,
+                      left: 12,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 5,
                         ),
-                        const SizedBox(height: 8),
-                        ConfidenceIndicator(confidence: _result!.confidence),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  Container(
-                    key: TutorialGuide.resultsSeverityKey,
-                    child: _buildSeveritySection(),
-                  ),
-                  const SizedBox(height: 20),
-
-                  // ── Prominent Noticeable View Switcher (No distracting icons) ──
-                  Container(
-                    key: TutorialGuide.resultsTabsKey,
-                    width: double.infinity,
-                    decoration: BoxDecoration(
-                      color: Colors.grey.shade200,
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    padding: const EdgeInsets.all(4),
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: GestureDetector(
-                            behavior: HitTestBehavior.opaque,
-                            onTap: () => setState(() => _selectedTab = 0),
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(vertical: 10),
-                              decoration: BoxDecoration(
-                                color: _selectedTab == 0 ? Colors.white : Colors.transparent,
-                                borderRadius: BorderRadius.circular(8),
-                                boxShadow: _selectedTab == 0
-                                    ? [
-                                        BoxShadow(
-                                          color: Colors.black.withOpacity(0.08),
-                                          blurRadius: 4,
-                                          offset: const Offset(0, 2),
-                                        ),
-                                      ]
-                                    : null,
-                              ),
-                              child: Center(
-                                child: Text(
-                                  'TREATMENT & CARE',
-                                  style: TextStyle(
-                                    fontSize: 13,
-                                    fontWeight: FontWeight.w800,
-                                    letterSpacing: 0.5,
-                                    color: _selectedTab == 0 ? const Color(0xFF2E7D32) : Colors.grey.shade600,
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ),
+                        decoration: BoxDecoration(
+                          color: isUncertain
+                              ? const Color(0xFFE65100)
+                              : CropSightTheme.danger,
+                          borderRadius: BorderRadius.circular(999),
                         ),
-                        Expanded(
-                          child: GestureDetector(
-                            behavior: HitTestBehavior.opaque,
-                            onTap: () => setState(() => _selectedTab = 1),
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(vertical: 10),
-                              decoration: BoxDecoration(
-                                color: _selectedTab == 1 ? Colors.white : Colors.transparent,
-                                borderRadius: BorderRadius.circular(8),
-                                boxShadow: _selectedTab == 1
-                                    ? [
-                                        BoxShadow(
-                                          color: Colors.black.withOpacity(0.08),
-                                          blurRadius: 4,
-                                          offset: const Offset(0, 2),
-                                        ),
-                                      ]
-                                    : null,
-                              ),
-                              child: Center(
-                                child: Text(
-                                  'FORENSIC ANALYSIS',
-                                  style: TextStyle(
-                                    fontSize: 13,
-                                    fontWeight: FontWeight.w800,
-                                    letterSpacing: 0.5,
-                                    color: _selectedTab == 1 ? const Color(0xFF2E7D32) : Colors.grey.shade600,
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 20),
-
-                  // ── Tab 0: Treatment & Care ──
-                  if (_selectedTab == 0) ...[
-                    if (_treatmentData != null) ...[
-                      Container(
-                        key: TutorialGuide.resultsTreatmentKey,
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
                           children: [
-                            Text('Recommended Treatment', style: Theme.of(context).textTheme.titleLarge),
-                            const SizedBox(height: 8),
+                            Icon(
+                              isUncertain
+                                  ? Icons.help_outline
+                                  : Icons.block_rounded,
+                              size: 15,
+                              color: Colors.white,
+                            ),
+                            const SizedBox(width: 5),
                             Text(
-                              _treatmentData!['treatment'] ?? 'No treatment info available.',
-                              style: const TextStyle(fontSize: 14.5, height: 1.4),
+                              badgeText,
+                              style: const TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.bold,
+                                color: Colors.white,
+                              ),
                             ),
                           ],
                         ),
                       ),
-                      const SizedBox(height: 16),
-                      const Divider(),
-                    ],
-                    _buildAISummarySection(),
-                    const SizedBox(height: 16),
-                    const Divider(),
-                    Container(
-                      key: TutorialGuide.resultsWeatherKey,
-                      child: _buildWeatherSection(),
                     ),
                   ],
-
-                  // ── Tab 1: Forensic Analysis ──
-                  if (_selectedTab == 1) ...[
-                    _buildForensicSection(),
-                    const SizedBox(height: 16),
-                    const Divider(),
-                    if (_weatherData != null) ...[
-                      VectorRadarMap(
-                        latitude: _position?.latitude,
-                        longitude: _position?.longitude,
-                        windDeg: (_weatherData!['wind_deg'] as num?)?.toDouble(),
-                        windSpeed: (_weatherData!['wind_speed'] as num?)?.toDouble(),
-                        nearbySources: _nearbySources,
-                      ),
-                      const SizedBox(height: 16),
-                      const Divider(),
-                    ],
-                    _buildNearbySourcesSection(),
-                  ],
-
-                  // Save Button
-                  const SizedBox(height: 24),
-                  ElevatedButton(
-                    key: TutorialGuide.resultsSaveBtnKey,
-                    onPressed: _isSaving ? null : _saveRecord,
-                    style: ElevatedButton.styleFrom(minimumSize: const Size.fromHeight(50)),
-                    child: _isSaving
-                        ? const SizedBox(height: 20, width: 20, child: CircularProgressIndicator(strokeWidth: 2))
-                        : const Text('Save to Records'),
+                ),
+              ),
+            ),
+            const SizedBox(height: 18),
+            Container(
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(
+                  color: isUncertain
+                      ? const Color(0xFFFFCC80)
+                      : const Color(0xFFEF9A9A),
+                ),
+              ),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Image.asset(
+                    'assets/tutorial/step_03.png',
+                    width: 72,
+                    height: 72,
+                    fit: BoxFit.contain,
                   ),
-                  const SizedBox(height: 12),
-
-                  // AI Disclaimer Notice
-                  Consumer<LanguageProvider>(
-                    builder: (context, lang, child) {
-                      return Center(
-                        child: Text(
-                          lang.t('ai_disclaimer'),
-                          textAlign: TextAlign.center,
-                          style: TextStyle(
-                            fontSize: 11.5,
-                            color: Colors.grey.shade500,
-                            fontStyle: FontStyle.italic,
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          heading,
+                          style: const TextStyle(
+                            fontSize: 18,
+                            fontWeight: FontWeight.bold,
+                            color: CropSightTheme.textPrimary,
                           ),
                         ),
-                      );
-                    },
+                        const SizedBox(height: 6),
+                        Text(
+                          _rejectionDescription(lang, res),
+                          style: const TextStyle(
+                            fontSize: 13.5,
+                            height: 1.45,
+                            color: CropSightTheme.textSecondary,
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
-                  const SizedBox(height: 95), // Generous space so FAB never covers disclaimer
                 ],
+              ),
+            ),
+            const SizedBox(height: 14),
+            Container(
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: CropSightTheme.brandSoft,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: CropSightTheme.brandBorderSoft),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    lang.t('scan_tips_title'),
+                    style: const TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.bold,
+                      color: CropSightTheme.brandDark,
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    lang.t('scan_tips_body'),
+                    style: const TextStyle(
+                      fontSize: 12.5,
+                      height: 1.45,
+                      color: CropSightTheme.textBody,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 22),
+            SizedBox(
+              height: 50,
+              child: ElevatedButton.icon(
+                onPressed: () => Navigator.of(context).pop(),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: CropSightTheme.brand,
+                  foregroundColor: Colors.white,
+                  shape: const StadiumBorder(),
+                ),
+                icon: const Icon(Icons.camera_alt, size: 20),
+                label: Text(
+                  lang.t('retake_photo'),
+                  style: const TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
               ),
             ),
           ],
         ),
       ),
-      floatingActionButton: FloatingActionButton.extended(
-        key: TutorialGuide.resultsAskFabKey,
-        backgroundColor: Colors.green.shade800,
-        foregroundColor: Colors.white,
-        elevation: 4,
-        icon: const Icon(Icons.chat_bubble_outline),
-        label: const Text('Ask Agronomist'),
-        onPressed: () {
-          final tempRecord = DiagnosisRecord(
-            id: 'temp',
-            timestamp: DateTime.now().toUtc(),
-            imagePath: widget.imageFile.path,
-            cropType: 'rice',
-            diseaseClass: _result!.label,
-            confidence: _result!.confidence,
-            latitude: _position?.latitude,
-            longitude: _position?.longitude,
-            weatherData: _weatherData,
-            severityData: _severity?.toMap(),
-            summaryText: _aiSummary,
-            forensicNarrative: _forensicNarrative,
-          );
-          AgronomistChatSheet.show(context, tempRecord);
-        },
+    );
+  }
+
+  Widget _buildCropMismatchScaffold(
+    LanguageProvider lang,
+    InferenceResult res,
+  ) {
+    final isAutoMode = widget.cropId == null;
+    final selectedCrop = CropCatalog.cropById(res.cropId);
+    final alt = res.alternativeCropMatch!;
+    final altCrop = CropCatalog.cropById(alt.cropId);
+    final altName = altCrop.label(lang.isTagalog);
+    final selName = selectedCrop.label(lang.isTagalog);
+    final altDisease = lang.diseaseName(alt.label);
+    final selDisease = lang.diseaseName(res.label);
+
+    return Scaffold(
+      backgroundColor: CropSightTheme.background,
+      appBar: CsAppBar(
+        title: isAutoMode
+            ? lang.t('confirm_crop_title')
+            : lang.t('crop_mismatch_title'),
+      ),
+      body: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            ClipRRect(
+              borderRadius: BorderRadius.circular(12),
+              child: SizedBox(
+                height: 210,
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    if (widget.imageFile.existsSync())
+                      Image.file(widget.imageFile, fit: BoxFit.cover)
+                    else
+                      Container(color: const Color(0xFF2B3A2C)),
+                    Positioned(
+                      top: 12,
+                      left: 12,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 5,
+                        ),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFE65100),
+                          borderRadius: BorderRadius.circular(999),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Icon(
+                              Icons.swap_horiz_rounded,
+                              size: 16,
+                              color: Colors.white,
+                            ),
+                            const SizedBox(width: 5),
+                            Text(
+                              isAutoMode
+                                  ? lang.t('confirm_crop_badge')
+                                  : lang.t('crop_mismatch_badge'),
+                              style: const TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.bold,
+                                color: Colors.white,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(height: 18),
+            Container(
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: const Color(0xFFFFCC80)),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Image.asset(
+                        'assets/tutorial/step_01.png',
+                        width: 60,
+                        height: 60,
+                        fit: BoxFit.contain,
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Text(
+                          isAutoMode
+                              ? (lang.isTagalog
+                                  ? 'Kumpirmahin kung $selName o $altName ito'
+                                  : 'Confirm if this is $selName or $altName')
+                              : (lang.isTagalog
+                                  ? 'Mukhang dahon ng $altName ito, hindi $selName'
+                                  : 'This looks like a $altName leaf, not $selName'),
+                          style: const TextStyle(
+                            fontSize: 17.5,
+                            fontWeight: FontWeight.bold,
+                            color: CropSightTheme.textPrimary,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  Text(
+                    isAutoMode
+                        ? (lang.isTagalog
+                            ? 'Magkalapit ang score ng $selName at $altName model para sa dahong ito. Piliin ang tamang pananim sa ibaba:'
+                            : 'Both the $selName and $altName models scored closely on this leaf. Tap the actual crop below to view its diagnosis:')
+                        : (lang.isTagalog
+                            ? 'Mas malinaw na tumugma ang larawan sa $altName model kaysa sa napiling $selName model. Piliin sa ibaba kung paano magpapatuloy:'
+                            : 'This specimen matched the $altName neural model much more strongly than the selected $selName module. Choose how to proceed:'),
+                    style: const TextStyle(
+                      fontSize: 13.5,
+                      height: 1.45,
+                      color: CropSightTheme.textSecondary,
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  // Top candidate box
+                  Container(
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: CropSightTheme.brandSoft,
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(color: CropSightTheme.brandBorder),
+                    ),
+                    child: Row(
+                      children: [
+                        Icon(
+                          isAutoMode ? selectedCrop.icon : altCrop.icon,
+                          color: CropSightTheme.brand,
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                isAutoMode
+                                    ? '${selName.toUpperCase()} (${lang.t('stronger_match')})'
+                                    : '${altName.toUpperCase()} (${lang.t('stronger_match')})',
+                                style: const TextStyle(
+                                  fontSize: 10.5,
+                                  fontWeight: FontWeight.bold,
+                                  letterSpacing: 0.5,
+                                  color: CropSightTheme.brand,
+                                ),
+                              ),
+                              Text(
+                                isAutoMode
+                                    ? '$selDisease • ${(res.confidence * 100).toStringAsFixed(1)}%'
+                                    : '$altDisease • ${(alt.confidence * 100).toStringAsFixed(1)}%',
+                                style: const TextStyle(
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w600,
+                                  color: CropSightTheme.textPrimary,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  // Secondary candidate box
+                  Container(
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: CropSightTheme.surfaceSubtle,
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(color: CropSightTheme.border),
+                    ),
+                    child: Row(
+                      children: [
+                        Icon(
+                          isAutoMode ? altCrop.icon : selectedCrop.icon,
+                          color: CropSightTheme.textMuted,
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                isAutoMode
+                                    ? altName.toUpperCase()
+                                    : '${selName.toUpperCase()} (${lang.t('selected_module')})',
+                                style: const TextStyle(
+                                  fontSize: 10.5,
+                                  fontWeight: FontWeight.bold,
+                                  letterSpacing: 0.5,
+                                  color: CropSightTheme.textMuted,
+                                ),
+                              ),
+                              Text(
+                                isAutoMode
+                                    ? '$altDisease • ${(alt.confidence * 100).toStringAsFixed(1)}%'
+                                    : '$selDisease • ${(res.confidence * 100).toStringAsFixed(1)}%',
+                                style: const TextStyle(
+                                  fontSize: 13.5,
+                                  color: CropSightTheme.textSecondary,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 20),
+            SizedBox(
+              height: 50,
+              child: ElevatedButton.icon(
+                onPressed: isAutoMode
+                    ? _continueWithSelectedCrop
+                    : () => _switchToSuggestedCrop(alt),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: CropSightTheme.brand,
+                  foregroundColor: Colors.white,
+                  shape: const StadiumBorder(),
+                ),
+                icon: Icon(
+                  isAutoMode ? Icons.check_circle_outline : Icons.swap_horiz_rounded,
+                  size: 22,
+                ),
+                label: Text(
+                  isAutoMode
+                      ? (lang.isTagalog
+                          ? 'Suriin bilang $selName'
+                          : 'Analyze as $selName')
+                      : (lang.isTagalog
+                          ? 'Lumipat sa $altName at Suriin'
+                          : 'Switch to $altName & Analyze'),
+                  style: const TextStyle(
+                    fontSize: 15.5,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(height: 10),
+            SizedBox(
+              height: 48,
+              child: OutlinedButton(
+                onPressed: isAutoMode
+                    ? () => _switchToSuggestedCrop(alt)
+                    : _continueWithSelectedCrop,
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: CropSightTheme.textBody,
+                  side: const BorderSide(color: CropSightTheme.border),
+                  backgroundColor: Colors.white,
+                  shape: const StadiumBorder(),
+                ),
+                child: Text(
+                  isAutoMode
+                      ? (lang.isTagalog
+                          ? 'Suriin bilang $altName'
+                          : 'Analyze as $altName')
+                      : (lang.isTagalog
+                          ? 'Ipagpatuloy bilang $selName pa rin'
+                          : 'Keep $selName Result Anyway'),
+                  style: const TextStyle(fontSize: 14.5),
+                ),
+              ),
+            ),
+            const SizedBox(height: 6),
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(),
+              child: Text(
+                lang.t('retake_photo'),
+                style: const TextStyle(color: CropSightTheme.textMuted),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
 
-  Widget _buildSeveritySection() {
-    if (_isLoadingSeverity) return _loadingRow('Assessing severity...');
-    if (_severity == null) return const SizedBox.shrink();
+  @override
+  Widget build(BuildContext context) {
+    final lang = Provider.of<LanguageProvider>(context);
 
-    final color = _severity!.level == 'Critical' ? Colors.red
-        : _severity!.level == 'Severe' ? Colors.orange
-        : _severity!.level == 'Moderate' ? Colors.amber.shade700
-        : Colors.green;
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(children: [
-          Text('Severity: ', style: Theme.of(context).textTheme.titleMedium),
-          Text(_severity!.level, style: TextStyle(fontWeight: FontWeight.bold, color: color, fontSize: 16)),
-          const SizedBox(width: 8),
-          Text('(Risk: ${_severity!.riskScore.toStringAsFixed(0)}/100)', style: TextStyle(color: Colors.grey[600], fontSize: 14)),
-        ]),
-        const SizedBox(height: 4),
-        Text(_severity!.spreadRisk, style: TextStyle(fontSize: 13, color: Colors.grey[700])),
-      ],
-    );
-  }
-
-  Widget _buildWeatherSection() {
-    if (_isLoadingWeather) return _loadingRow('Fetching weather data...');
-    if (_weatherData == null) return Text('Weather data unavailable', style: TextStyle(color: Colors.grey[500]));
-
-    final windDir = SeverityService.windDegToDirection(_weatherData!['wind_deg']);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text('Weather Info', style: Theme.of(context).textTheme.titleLarge),
-        const SizedBox(height: 8),
-        Text('Temp: ${_weatherData!['temp']}°C'),
-        Text('Humidity: ${_weatherData!['humidity']}%'),
-        Text('Wind: ${_weatherData!['wind_speed']} m/s, Direction: $windDir (${_weatherData!['wind_deg'] ?? 'N/A'}°)'),
-        Text('Conditions: ${_weatherData!['condition']}'),
-      ],
-    );
-  }
-
-  Widget _buildNearbySourcesSection() {
-    if (_isLoadingSources) return _loadingRow('Scanning nearby area...');
-    if (_nearbySources == null || _nearbySources!.isEmpty) {
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text('Nearby Sources', style: Theme.of(context).textTheme.titleLarge),
-          const SizedBox(height: 8),
-          Text('No significant contamination sources detected within 2km', style: TextStyle(color: Colors.grey[500])),
-        ],
+    if (_isAnalyzing || _result == null) {
+      final scopeLabel = widget.cropId == null
+          ? 'Auto-Detect'
+          : CropCatalog.cropById(widget.cropId).label(lang.isTagalog);
+      return Scaffold(
+        backgroundColor: CropSightTheme.background,
+        appBar: CsAppBar(title: lang.t('analyzing')),
+        body: Center(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const CircularProgressIndicator(color: CropSightTheme.brand),
+              const SizedBox(height: 16),
+              Text(
+                '${lang.t('analyzing_leaf')} ($scopeLabel)…',
+                style: const TextStyle(
+                  fontSize: 14,
+                  color: CropSightTheme.textSecondary,
+                ),
+              ),
+            ],
+          ),
+        ),
       );
     }
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text('Nearby Sources (2km)', style: Theme.of(context).textTheme.titleLarge),
-        const SizedBox(height: 8),
-        ..._nearbySources!.take(5).map((s) => Padding(
-          padding: const EdgeInsets.symmetric(vertical: 2),
-          child: Text(
-            '${s['type']} — ${s['name']} (${s['distance_m']}m ${s['bearing_label']})',
-            style: const TextStyle(fontSize: 13),
-          ),
-        )),
-        if (_nearbySources!.length > 5)
-          Text('+${_nearbySources!.length - 5} more', style: TextStyle(fontSize: 12, color: Colors.grey[500])),
-      ],
-    );
-  }
+    final res = _result!;
+    if (res.isRejected) {
+      return _buildRejectedScaffold(lang, res);
+    }
+    if (res.hasCropMismatch) {
+      return _buildCropMismatchScaffold(lang, res);
+    }
 
-  Widget _buildAISummarySection() {
-    if (_isLoadingSummary) return _loadingRow('Generating AI summary...');
-    if (_aiSummary == null) return const SizedBox.shrink();
+    TutorialGuide.showOnce(context, 'results', 5, 12);
+    final record = _buildCurrentRecord();
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text('AI Summary', style: Theme.of(context).textTheme.titleLarge),
-        const SizedBox(height: 8),
-        Container(
-          padding: const EdgeInsets.all(12),
-          decoration: BoxDecoration(
-            color: Colors.green.withOpacity(0.08),
-            borderRadius: BorderRadius.circular(8),
-            border: Border.all(color: Colors.green.withOpacity(0.3)),
-          ),
-          child: Text(_aiSummary!),
+    return Scaffold(
+      backgroundColor: CropSightTheme.background,
+      appBar: CsAppBar(
+        title: lang.t('diagnosis_results'),
+        trailing: CsIconButton(
+          icon: Icons.picture_as_pdf,
+          tooltip: lang.t('export_pdf'),
+          onPressed: () {
+            Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (_) => PdfPreviewScreen(record: record),
+              ),
+            );
+          },
         ),
-      ],
-    );
-  }
-
-  Widget _buildForensicSection() {
-    if (_isLoadingForensic) return _loadingRow('Generating forensic analysis...');
-    if (_forensicNarrative == null) return const SizedBox.shrink();
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text('Forensic Analysis', style: Theme.of(context).textTheme.titleLarge),
-        const SizedBox(height: 8),
-        Container(
-          padding: const EdgeInsets.all(12),
-          decoration: BoxDecoration(
-            color: Colors.orange.withOpacity(0.05),
-            borderRadius: BorderRadius.circular(8),
-            border: Border.all(color: Colors.orange.withOpacity(0.2)),
-          ),
-          child: Text(_forensicNarrative!, style: const TextStyle(fontSize: 13)),
-        ),
-      ],
-    );
-  }
-
-  Widget _loadingRow(String text) {
-    return Row(
-      children: [
-        const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)),
-        const SizedBox(width: 12),
-        Text(text, style: TextStyle(color: Colors.grey[600], fontStyle: FontStyle.italic)),
-      ],
+      ),
+      body: DiagnosisView(
+        record: record,
+        mode: DiagnosisViewMode.result,
+        treatmentText: _treatmentText,
+        isLoadingWeather: _isLoadingWeather,
+        isLoadingSeverity: _isLoadingSeverity,
+        isLoadingSources: _isLoadingSources,
+        isLoadingSummary: _isLoadingSummary,
+        isLoadingForensic: _isLoadingForensic,
+        isSaving: _isSaving,
+        onSave: _saveRecord,
+      ),
+      floatingActionButton: AskAgronomistFab(
+        fabKey: TutorialGuide.resultsAskFabKey,
+        onPressed: () => AgronomistChatSheet.show(context, record),
+      ),
     );
   }
 }

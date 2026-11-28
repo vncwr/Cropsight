@@ -8,6 +8,7 @@ import 'storage/local_storage_service.dart';
 import 'sync/sync_service.dart';
 import 'diagnosis/inference_service.dart';
 import 'localization/language_provider.dart';
+import 'providers/crop_provider.dart';
 
 List<CameraDescription> cameras = [];
 
@@ -22,35 +23,39 @@ void callbackDispatcher() {
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  
+
   try {
     cameras = await availableCameras();
   } catch (e) {
-    print('Error initializing cameras: $e');
+    debugPrint('Error initializing cameras: $e');
   }
 
   await LocalStorageService.init();
 
-  // Open settings box for language preference
+  // Open settings box for language, crop module, and tutorial state
   await Hive.openBox('app_settings');
 
   await InferenceService.init();
 
-  Workmanager().initialize(
-    callbackDispatcher,
-    isInDebugMode: false,
-  );
-  Workmanager().registerPeriodicTask(
-    "1",
-    "backgroundSync",
-    frequency: const Duration(minutes: 15),
-  );
+  try {
+    Workmanager().initialize(
+      callbackDispatcher,
+    );
+    Workmanager().registerPeriodicTask(
+      '1',
+      'backgroundSync',
+      frequency: const Duration(minutes: 15),
+    );
+  } catch (e) {
+    debugPrint('Workmanager initialization notice: $e');
+  }
 
   runApp(
     MultiProvider(
       providers: [
         ChangeNotifierProvider(create: (_) => LocalStorageService()),
         ChangeNotifierProvider(create: (_) => LanguageProvider()),
+        ChangeNotifierProvider(create: (_) => CropProvider()),
       ],
       child: const CropSightApp(),
     ),

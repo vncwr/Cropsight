@@ -1,20 +1,16 @@
 import 'package:flutter/material.dart';
 import 'ui/home_screen.dart';
+import 'ui/theme/cropsight_theme.dart';
 
 class CropSightApp extends StatelessWidget {
-  const CropSightApp({Key? key}) : super(key: key);
+  const CropSightApp({super.key});
 
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
       title: 'CropSight',
-      theme: ThemeData(
-        useMaterial3: true,
-        colorScheme: ColorScheme.fromSeed(
-          seedColor: const Color(0xFF2E7D32),
-          brightness: Brightness.light,
-        ),
-      ),
+      debugShowCheckedModeBanner: false,
+      theme: CropSightTheme.buildTheme(),
       home: const HomeScreen(),
     );
   }

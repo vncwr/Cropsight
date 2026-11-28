@@ -17,6 +17,10 @@ class DiagnosisRecord {
   List<Map<String, dynamic>>? nearbySources;
   String? forensicNarrative;
 
+  // v2 fields (backward-compatible with v1 Hive records)
+  String? treatmentText;
+  bool isBetaModel;
+
   DiagnosisRecord({
     required this.id,
     required this.timestamp,
@@ -33,6 +37,8 @@ class DiagnosisRecord {
     this.severityData,
     this.nearbySources,
     this.forensicNarrative,
+    this.treatmentText,
+    this.isBetaModel = false,
   });
 
   Map<String, dynamic> toMap() {
@@ -52,6 +58,8 @@ class DiagnosisRecord {
       'severityData': severityData,
       'nearbySources': nearbySources,
       'forensicNarrative': forensicNarrative,
+      'treatmentText': treatmentText,
+      'isBetaModel': isBetaModel,
     };
   }
 
@@ -60,20 +68,28 @@ class DiagnosisRecord {
       id: map['id'] as String,
       timestamp: DateTime.parse(map['timestamp'] as String),
       imagePath: map['imagePath'] as String,
-      cropType: map['cropType'] as String,
+      cropType: (map['cropType'] as String?) ?? 'rice',
       diseaseClass: map['diseaseClass'] as String,
-      confidence: map['confidence'] as double,
-      latitude: map['latitude'] as double?,
-      longitude: map['longitude'] as double?,
+      confidence: (map['confidence'] as num).toDouble(),
+      latitude: (map['latitude'] as num?)?.toDouble(),
+      longitude: (map['longitude'] as num?)?.toDouble(),
       weatherStatus: map['weatherStatus'] as String? ?? 'pending',
-      weatherData: map['weatherData'] != null ? Map<String, dynamic>.from(map['weatherData'] as Map) : null,
+      weatherData: map['weatherData'] != null
+          ? Map<String, dynamic>.from(map['weatherData'] as Map)
+          : null,
       summaryStatus: map['summaryStatus'] as String? ?? 'pending',
       summaryText: map['summaryText'] as String?,
-      severityData: map['severityData'] != null ? Map<String, dynamic>.from(map['severityData'] as Map) : null,
+      severityData: map['severityData'] != null
+          ? Map<String, dynamic>.from(map['severityData'] as Map)
+          : null,
       nearbySources: map['nearbySources'] != null
-          ? (map['nearbySources'] as List).map((e) => Map<String, dynamic>.from(e as Map)).toList()
+          ? (map['nearbySources'] as List)
+              .map((e) => Map<String, dynamic>.from(e as Map))
+              .toList()
           : null,
       forensicNarrative: map['forensicNarrative'] as String?,
+      treatmentText: map['treatmentText'] as String?,
+      isBetaModel: map['isBetaModel'] as bool? ?? false,
     );
   }
 }

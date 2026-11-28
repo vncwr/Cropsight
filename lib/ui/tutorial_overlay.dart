@@ -1,8 +1,10 @@
 import 'dart:math' as math;
+import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:hive_ce/hive.dart';
 import 'package:provider/provider.dart';
 import '../localization/language_provider.dart';
+import 'theme/cropsight_theme.dart';
 
 class TutorialStep {
   final String titleEn;
@@ -10,6 +12,7 @@ class TutorialStep {
   final String titleTl;
   final String textTl;
   final String mascot;
+  final bool isHero;
 
   const TutorialStep({
     required this.titleEn,
@@ -17,6 +20,7 @@ class TutorialStep {
     required this.titleTl,
     required this.textTl,
     required this.mascot,
+    this.isHero = false,
   });
 
   String title(bool isTagalog) => isTagalog ? titleTl : titleEn;
@@ -24,141 +28,187 @@ class TutorialStep {
 }
 
 const tutorialSteps = [
-  // 0 - Home 1
+  // 0 - Home Hero Intro (Kiko the Egret)
   TutorialStep(
-    titleEn: 'Welcome to CropSight',
-    textEn: 'Your offline AI field companion for fast, accurate rice leaf diagnosis.',
-    titleTl: 'Maligayang Pagdating sa CropSight',
-    textTl: 'Ang iyong offline AI na kasama sa bukid para sa mabilis na pagsusuri ng dahon ng palay.',
+    titleEn: 'Mabuhay! I’m Kiko the Egret',
+    textEn:
+        'I’ll walk you through CropSight, your offline AI field assistant. Just scan any Rice or Corn leaf and CropSight automatically identifies the crop and disease.',
+    titleTl: 'Mabuhay! Ako si Kiko the Egret',
+    textTl:
+        'Gagabayan kita sa CropSight, ang iyong offline AI na kasama sa bukid. I-scan lang ang dahon ng Palay o Mais at awtomatikong matutukoy ang pananim at sakit.',
+    mascot: 'assets/tutorial/step_06.png',
+    isHero: true,
+  ),
+  // 1 - Home: Automatic crop & leaf detection
+  TutorialStep(
+    titleEn: 'Automatic leaf detection',
+    textEn:
+        'No need to pick a crop first — CropSight checks for a real leaf, recognizes Rice or Corn automatically, and diagnoses the disease on-device.',
+    titleTl: 'Awtomatikong pagsusuri ng dahon',
+    textTl:
+        'Hindi na kailangang pumili ng pananim — awtomatikong tinitiyak ng CropSight na totoong dahon ito, tinutukoy kung Palay o Mais, at sinusuri ang sakit.',
     mascot: 'assets/tutorial/step_01.png',
   ),
-  // 1 - Home 2
+  // 2 - Home: Start a new diagnosis
   TutorialStep(
-    titleEn: 'Start a Diagnosis',
-    textEn: 'Tap "New Diagnosis" right here to scan a rice leaf with your camera or gallery.',
-    titleTl: 'Simulan ang Pagsusuri',
-    textTl: 'Pindutin ang "Bagong Pagsusuri" dito upang kunan ng larawan ang dahon ng palay.',
+    titleEn: 'Start a new diagnosis',
+    textEn:
+        'Tap here whenever you notice spots, streaks, or discoloration on your crop’s leaves.',
+    titleTl: 'Simulan ang bagong pagsusuri',
+    textTl:
+        'Pindutin dito kapag napansin mong may batik, guhit, o pagbabago ng kulay sa dahon ng iyong pananim.',
     mascot: 'assets/tutorial/step_02.png',
   ),
-  // 2 - Camera 1
+  // 3 - Camera: Frame the leaf
   TutorialStep(
-    titleEn: 'Frame the Leaf',
-    textEn: 'Center a single affected leaf clearly inside the camera viewfinder.',
-    titleTl: 'I-sentro ang Dahon',
-    textTl: 'Ilagay nang malinaw ang isang dahon sa gitna ng camera screen.',
+    titleEn: 'Frame the leaf, then snap',
+    textEn:
+        'Fit the affected leaf inside the brackets and press the shutter, or upload a photo from your gallery.',
+    titleTl: 'I-sentro ang dahon at kunan',
+    textTl:
+        'Ilagay ang apektadong dahon sa loob ng frame at pindutin ang shutter, o pumili ng larawan mula sa gallery.',
     mascot: 'assets/tutorial/step_03.png',
   ),
-  // 3 - Camera 2
+  // 4 - Camera: Shutter & Gallery controls
   TutorialStep(
-    titleEn: 'Capture or Upload',
-    textEn: 'Snap a fresh photo or pick an existing leaf image from your phone gallery.',
-    titleTl: 'Kunan o Pumili ng Larawan',
-    textTl: 'Kumuha ng larawan o pumili mula sa gallery ng iyong telepono.',
+    titleEn: 'Capture or upload a leaf',
+    textEn:
+        'Use the center green shutter to take a photo or tap the gallery button on the left to pick a saved leaf.',
+    titleTl: 'Kunan o mag-upload ng larawan',
+    textTl:
+        'Gamitin ang berdeng shutter sa gitna o pindutin ang gallery sa kaliwa upang pumili ng nakasave na larawan.',
     mascot: 'assets/tutorial/step_04.png',
   ),
-  // 4 - Analyzing
+  // 5 - Results: Read your diagnosis
   TutorialStep(
-    titleEn: 'On-Device AI Analysis',
-    textEn: 'CropSight runs neural inference right on your phone—no internet needed.',
-    titleTl: 'Pagsusuri Gamit ang AI',
-    textTl: 'Sinusuri ng CropSight ang larawan mismo sa iyong telepono kahit walang internet.',
-    mascot: 'assets/tutorial/step_05.png',
+    titleEn: 'Read your diagnosis',
+    textEn:
+        'See the disease name, how confident the AI is, and a severity rating with a 0–100 risk score.',
+    titleTl: 'Basahin ang resulta',
+    textTl:
+        'Tingnan ang pangalan ng sakit, antas ng katiyakan ng AI, at kalubhaan na may 0–100 risk score.',
+    mascot: 'assets/tutorial/step_04.png',
   ),
-  // 5 - Results: Disease & Confidence
+  // 6 - Results: Attention Heatmap
   TutorialStep(
-    titleEn: 'Review the Diagnosis',
-    textEn: 'Check the detected rice disease and how confident the AI model is.',
-    titleTl: 'Tingnan ang Resulta',
-    textTl: 'Basahin ang natukoy na sakit ng palay at ang antas ng kumpiyansa ng AI.',
-    mascot: 'assets/tutorial/step_06.png',
-  ),
-  // 6 - Results: Severity
-  TutorialStep(
-    titleEn: 'Check Risk & Severity',
-    textEn: 'See the risk score and spread forecast so you know how urgently to act.',
-    titleTl: 'Suriin ang Kalubhaan',
-    textTl: 'Tingnan ang antas ng panganib upang malaman kung gaano kabilis dapat kumilos.',
-    mascot: 'assets/tutorial/step_07.png',
+    titleEn: 'See what the AI sees',
+    textEn:
+        'Toggle the attention heatmap to reveal exactly which lesion clusters drove the diagnosis.',
+    titleTl: 'Tingnan ang nakikita ng AI',
+    textTl:
+        'Buksan ang attention heatmap upang makita kung aling mga batik sa dahon ang sinuri ng AI.',
+    mascot: 'assets/tutorial/step_12.png',
   ),
   // 7 - Results: Treatment
   TutorialStep(
-    titleEn: 'Follow Treatment Advice',
-    textEn: 'Read curated field recommendations and AI-tailored action steps.',
-    titleTl: 'Sundin ang Payo sa Lunas',
-    textTl: 'Basahin ang inirerekomendang lunas at mga hakbang para sa iyong palayan.',
+    titleEn: 'Follow treatment advice',
+    textEn:
+        'Read curated field recommendations and AI-tailored action steps for your crop.',
+    titleTl: 'Sundin ang payo sa lunas',
+    textTl:
+        'Basahin ang inirerekomendang lunas at praktikal na hakbang para sa iyong bukid.',
     mascot: 'assets/tutorial/step_08.png',
   ),
-  // 8 - Results: Weather & GPS
+  // 8 - Results: Weather & location context
   TutorialStep(
-    titleEn: 'Weather & GPS Context',
-    textEn: 'Local temperature, humidity, and wind are logged automatically as field evidence.',
-    titleTl: 'Panahon at Lokasyon (GPS)',
-    textTl: 'Awtomatikong naitatala ang temperatura, halumigmig, at hangin bilang ebidensya.',
+    titleEn: 'Weather & location context',
+    textEn:
+        'Every scan records GPS and live weather, so advice matches the humidity and wind in your field.',
+    titleTl: 'Panahon at lokasyon (GPS)',
+    textTl:
+        'Awtomatikong naitatala ang GPS at lagay ng panahon upang tumugma ang payo sa halumigmig at hangin sa bukid.',
     mascot: 'assets/tutorial/step_09.png',
   ),
-  // 9 - Results: Forensic Analysis Tab
+  // 9 - Results: Forensic analysis
   TutorialStep(
-    titleEn: 'Forensic Vector Analysis',
-    textEn: 'Switch to Forensic Analysis to inspect wind dispersion vectors and nearby sources.',
-    titleTl: 'Pagsusuri ng Pinagmulan',
-    textTl: 'Lumipat sa Forensic Analysis upang makita ang direksyon ng hangin at kalapit na lugar.',
+    titleEn: 'Forensic analysis',
+    textEn:
+        'Switch tabs to trace how wind and waterways could carry the disease to nearby farms within 2 km.',
+    titleTl: 'Forensikong pagsusuri',
+    textTl:
+        'Lumipat ng tab upang makita kung paano maaaring dalhin ng hangin at irigasyon ang sakit sa kalapit na bukid sa loob ng 2 km.',
     mascot: 'assets/tutorial/step_10.png',
   ),
-  // 10 - Results: Ask Agronomist
+  // 10 - Results: Ask the AI Agronomist
   TutorialStep(
     titleEn: 'Ask the AI Agronomist',
-    textEn: 'Have questions? Chat with the AI Agronomist with your full diagnosis context attached.',
+    textEn:
+        'Have a follow-up question? Chat with an agronomist that already knows this diagnosis and your weather.',
     titleTl: 'Magtanong sa AI Agronomist',
-    textTl: 'May tanong ka ba? Makipag-chat sa AI Agronomist tungkol sa resulta ng iyong pagsusuri.',
+    textTl:
+        'May karagdagang tanong? Makipag-chat sa AI Agronomist na alam na ang resulta at panahon ng pagsusuring ito.',
     mascot: 'assets/tutorial/step_11.png',
   ),
-  // 11 - Results: Save Record
+  // 11 - Results: Save to your records
   TutorialStep(
-    titleEn: 'Save to Field Records',
-    textEn: 'Save this diagnosis to your offline history so you can track it or export a PDF later.',
-    titleTl: 'I-save sa mga Rekord',
-    textTl: 'I-save ang pagsusuring ito upang mabalikan o mai-export bilang PDF report.',
-    mascot: 'assets/tutorial/step_12.png',
+    titleEn: 'Save to your records',
+    textEn:
+        'Keep each diagnosis so you can track outbreaks and show results to your extension technician.',
+    titleTl: 'I-save sa iyong talaan',
+    textTl:
+        'Itabi ang bawat pagsusuri upang masubaybayan ang mga sakit at maipakita sa iyong extension technician.',
+    mascot: 'assets/tutorial/step_08.png',
   ),
-  // 12 - History
+  // 12 - History: Search & filter
   TutorialStep(
-    titleEn: 'Search & Filter History',
-    textEn: 'Quickly find past scans by disease name or filter by severity level.',
-    titleTl: 'Maghanap sa Kasaysayan',
-    textTl: 'Madaling hanapin ang mga nakaraang pagsusuri gamit ang search at filter.',
+    titleEn: 'Search your history',
+    textEn:
+        'Find past scans by crop, disease, date, or severity using the search bar and filter chips.',
+    titleTl: 'Maghanap sa kasaysayan',
+    textTl:
+        'Hanapin ang nakaraang pagsusuri ayon sa pananim, sakit, petsa, o kalubhaan gamit ang search at filter.',
     mascot: 'assets/tutorial/step_13.png',
   ),
-  // 13 - Detail: Export PDF
+  // 13 - History: Open any record
   TutorialStep(
-    titleEn: 'Export Official PDF Report',
-    textEn: 'Tap the PDF icon in the top bar to generate and share a 3-page forensic field dossier.',
-    titleTl: 'Mag-export ng PDF Report',
-    textTl: 'Pindutin ang PDF icon sa itaas upang gumawa at magbahagi ng kumpletong report.',
+    titleEn: 'Open any record',
+    textEn:
+        'Tap a record to revisit its full diagnosis, heatmap, and forensic analysis.',
+    titleTl: 'Buksan ang anumang talaan',
+    textTl:
+        'Pindutin ang isang rekord upang balikan ang buong resulta, heatmap, at forensikong pagsusuri.',
+    mascot: 'assets/tutorial/step_07.png',
+  ),
+  // 14 - Detail: Export PDF
+  TutorialStep(
+    titleEn: 'Export a PDF report',
+    textEn:
+        'Generate a printable 2-page report to share with your cooperative or municipal agriculturist.',
+    titleTl: 'Mag-export ng PDF report',
+    textTl:
+        'Gumawa ng malinis na 2-pahinang report na maaaring i-print o ibahagi sa kooperatiba o municipal agriculturist.',
     mascot: 'assets/tutorial/step_14.png',
   ),
-  // 14 - Dashboard
+  // 15 - Dashboard
   TutorialStep(
-    titleEn: 'Field Health Dashboard',
-    textEn: 'Monitor total scans, disease frequency, severity trends, and outbreak alerts.',
-    titleTl: 'Dashboard ng Palayan',
-    textTl: 'Subaybayan ang bilang ng scan, dalas ng sakit, kalubhaan, at mga babala.',
+    titleEn: 'Your farm dashboard',
+    textEn:
+        'Monitor total scans, crops monitored, disease frequency, severity trends, and recurring-outbreak alerts at a glance.',
+    titleTl: 'Dashboard ng iyong bukid',
+    textTl:
+        'Subaybayan ang kabuuang scan, mga pananim, dalas ng sakit, kalubhaan, at mga babala sa isang tingin.',
     mascot: 'assets/tutorial/step_15.png',
   ),
-  // 15 - Settings: Language
+  // 16 - Settings: Language
   TutorialStep(
-    titleEn: 'Choose Your Language',
-    textEn: 'Switch seamlessly between English and Tagalog anytime here in Settings.',
-    titleTl: 'Piliin ang Iyong Wika',
-    textTl: 'Maaaring magpalit sa pagitan ng English at Tagalog anumang oras dito sa Settings.',
+    titleEn: 'English o Tagalog?',
+    textEn:
+        'Choose the language you’re most comfortable with. You can replay Kiko’s tour from Settings anytime.',
+    titleTl: 'English o Tagalog?',
+    textTl:
+        'Piliin ang wikang pinakakomportable ka. Maaari mong ulitin ang gabay ni Kiko sa Settings anumang oras.',
     mascot: 'assets/tutorial/step_16.png',
   ),
-  // 16 - Settings: Ready
+  // 17 - Outro Hero
   TutorialStep(
-    titleEn: 'You Are Ready!',
-    textEn: 'Start scanning leaves to protect your harvest. You can replay this tour anytime below.',
-    titleTl: 'Handa Ka Na!',
-    textTl: 'Simulan na ang pagsusuri upang maprotektahan ang iyong ani. Maaari itong ulitin sa ibaba.',
+    titleEn: 'You’re ready for the field!',
+    textEn:
+        'Healthy leaves, healthy harvest. Tap “New Diagnosis” whenever something looks off.',
+    titleTl: 'Handa ka na para sa bukid!',
+    textTl:
+        'Malusog na dahon, masaganang ani. Pindutin ang “Bagong Pagsusuri” kapag may kakaiba sa iyong pananim.',
     mascot: 'assets/tutorial/step_17.png',
+    isHero: true,
   ),
 ];
 
@@ -174,8 +224,8 @@ class CoachStepConfig {
     required this.stepIndex,
     this.targetKey,
     this.onBeforeStep,
-    this.spotlightPadding = const EdgeInsets.all(8),
-    this.spotlightRadius = const BorderRadius.all(Radius.circular(14)),
+    this.spotlightPadding = const EdgeInsets.all(6),
+    this.spotlightRadius = const BorderRadius.all(Radius.circular(16)),
   });
 }
 
@@ -187,28 +237,47 @@ class TutorialGuide {
   static final Set<String> _sessionShown = {};
   static bool _isShowing = false;
 
-  /// Standardized GlobalKeys for spotlighting real UI targets across screens
+  /// Standardized GlobalKeys for spotlighting real UI targets across screens.
   static final GlobalKey homeLogoKey = GlobalKey(debugLabel: 'homeLogo');
+  static final GlobalKey homeCropsKey = GlobalKey(debugLabel: 'homeCrops');
   static final GlobalKey homeNewDiagKey = GlobalKey(debugLabel: 'homeNewDiag');
   static final GlobalKey homeHistoryKey = GlobalKey(debugLabel: 'homeHistory');
-  static final GlobalKey homeDashboardKey = GlobalKey(debugLabel: 'homeDashboard');
-  static final GlobalKey homeSettingsKey = GlobalKey(debugLabel: 'homeSettings');
+  static final GlobalKey homeDashboardKey =
+      GlobalKey(debugLabel: 'homeDashboard');
+  static final GlobalKey homeSettingsKey =
+      GlobalKey(debugLabel: 'homeSettings');
 
-  static final GlobalKey cameraPreviewKey = GlobalKey(debugLabel: 'cameraPreview');
-  static final GlobalKey cameraControlsKey = GlobalKey(debugLabel: 'cameraControls');
+  static final GlobalKey cameraPreviewKey =
+      GlobalKey(debugLabel: 'cameraPreview');
+  static final GlobalKey cameraControlsKey =
+      GlobalKey(debugLabel: 'cameraControls');
 
-  static final GlobalKey resultsHeaderKey = GlobalKey(debugLabel: 'resultsHeader');
-  static final GlobalKey resultsSeverityKey = GlobalKey(debugLabel: 'resultsSeverity');
+  static final GlobalKey resultsHeaderKey =
+      GlobalKey(debugLabel: 'resultsHeader');
+  static final GlobalKey resultsHeatmapKey =
+      GlobalKey(debugLabel: 'resultsHeatmap');
+  static final GlobalKey resultsSeverityKey =
+      GlobalKey(debugLabel: 'resultsSeverity');
   static final GlobalKey resultsTabsKey = GlobalKey(debugLabel: 'resultsTabs');
-  static final GlobalKey resultsTreatmentKey = GlobalKey(debugLabel: 'resultsTreatment');
-  static final GlobalKey resultsWeatherKey = GlobalKey(debugLabel: 'resultsWeather');
-  static final GlobalKey resultsAskFabKey = GlobalKey(debugLabel: 'resultsAskFab');
-  static final GlobalKey resultsSaveBtnKey = GlobalKey(debugLabel: 'resultsSaveBtn');
+  static final GlobalKey resultsTreatmentKey =
+      GlobalKey(debugLabel: 'resultsTreatment');
+  static final GlobalKey resultsWeatherKey =
+      GlobalKey(debugLabel: 'resultsWeather');
+  static final GlobalKey resultsAskFabKey =
+      GlobalKey(debugLabel: 'resultsAskFab');
+  static final GlobalKey resultsSaveBtnKey =
+      GlobalKey(debugLabel: 'resultsSaveBtn');
 
-  static final GlobalKey historyFilterKey = GlobalKey(debugLabel: 'historyFilter');
-  static final GlobalKey detailPdfBtnKey = GlobalKey(debugLabel: 'detailPdfBtn');
-  static final GlobalKey dashboardStatsKey = GlobalKey(debugLabel: 'dashboardStats');
-  static final GlobalKey settingsLangKey = GlobalKey(debugLabel: 'settingsLang');
+  static final GlobalKey historyFilterKey =
+      GlobalKey(debugLabel: 'historyFilter');
+  static final GlobalKey historyFirstRecordKey =
+      GlobalKey(debugLabel: 'historyFirstRecord');
+  static final GlobalKey detailPdfBtnKey =
+      GlobalKey(debugLabel: 'detailPdfBtn');
+  static final GlobalKey dashboardStatsKey =
+      GlobalKey(debugLabel: 'dashboardStats');
+  static final GlobalKey settingsLangKey =
+      GlobalKey(debugLabel: 'settingsLang');
 
   static Box? get _box => Hive.isBoxOpen(_boxName) ? Hive.box(_boxName) : null;
 
@@ -241,7 +310,7 @@ class TutorialGuide {
     }
   }
 
-  /// Resets all tutorial progress so the interactive tour can be replayed from the beginning.
+  /// Resets all tutorial progress so Kiko's interactive tour replays cleanly.
   static Future<void> resetTutorial() async {
     _sessionShown.clear();
     final box = _box;
@@ -251,14 +320,14 @@ class TutorialGuide {
     }
   }
 
-  /// Launches an interactive spotlight coach-mark tour for [screen] if not yet seen.
+  /// Launches an interactive Kiko the Egret spotlight tour for [screen] if unseen.
   static void showSpotlightsOnce(
     BuildContext context,
     String screen,
     List<CoachStepConfig> steps, {
     bool force = false,
   }) {
-    if (_isShowing) return;
+    if (_isShowing || steps.isEmpty) return;
     if (!force) {
       if (isTutorialDisabled) return;
       if (_getSeenScreens().contains(screen)) return;
@@ -274,7 +343,7 @@ class TutorialGuide {
         barrierDismissible: false,
         barrierLabel: 'CropSight Tutorial',
         barrierColor: Colors.transparent,
-        transitionDuration: const Duration(milliseconds: 280),
+        transitionDuration: const Duration(milliseconds: 240),
         pageBuilder: (ctx, anim, secAnim) {
           return _InteractiveSpotlightOverlay(
             steps: steps,
@@ -293,85 +362,97 @@ class TutorialGuide {
     });
   }
 
-  /// Legacy signature mapped automatically to screen-specific spotlight targets.
-  static void showOnce(BuildContext context, String screen, int firstStep, int lastStep) {
+  /// Screen-specific spotlight mapping aligned with Figma v2 `tour.tsx`.
+  static void showOnce(
+    BuildContext context,
+    String screen,
+    int firstStep,
+    int lastStep,
+  ) {
     final steps = _defaultConfigsForScreen(screen, firstStep, lastStep);
     showSpotlightsOnce(context, screen, steps);
   }
 
-  static List<CoachStepConfig> _defaultConfigsForScreen(String screen, int firstStep, int lastStep) {
+  static List<CoachStepConfig> _defaultConfigsForScreen(
+    String screen,
+    int firstStep,
+    int lastStep,
+  ) {
     switch (screen) {
       case 'home':
         return [
-          CoachStepConfig(
-            stepIndex: 0,
-            targetKey: homeLogoKey,
-            spotlightPadding: const EdgeInsets.all(14),
-            spotlightRadius: const BorderRadius.all(Radius.circular(24)),
-          ),
+          const CoachStepConfig(stepIndex: 0, targetKey: null),
           CoachStepConfig(
             stepIndex: 1,
+            targetKey: homeCropsKey,
+            spotlightPadding: const EdgeInsets.all(6),
+            spotlightRadius: const BorderRadius.all(Radius.circular(16)),
+          ),
+          CoachStepConfig(
+            stepIndex: 2,
             targetKey: homeNewDiagKey,
-            spotlightPadding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
-            spotlightRadius: const BorderRadius.all(Radius.circular(30)),
+            spotlightPadding: const EdgeInsets.all(6),
+            spotlightRadius: const BorderRadius.all(Radius.circular(999)),
           ),
         ];
       case 'camera':
         return [
           CoachStepConfig(
-            stepIndex: 2,
+            stepIndex: 3,
             targetKey: cameraPreviewKey,
-            spotlightPadding: const EdgeInsets.all(12),
+            spotlightPadding: const EdgeInsets.all(10),
             spotlightRadius: const BorderRadius.all(Radius.circular(20)),
           ),
           CoachStepConfig(
-            stepIndex: 3,
+            stepIndex: 4,
             targetKey: cameraControlsKey,
-            spotlightPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-            spotlightRadius: const BorderRadius.all(Radius.circular(28)),
+            spotlightPadding: const EdgeInsets.all(8),
+            spotlightRadius: const BorderRadius.all(Radius.circular(999)),
           ),
         ];
       case 'results':
         return [
           CoachStepConfig(stepIndex: 5, targetKey: resultsHeaderKey),
-          CoachStepConfig(stepIndex: 6, targetKey: resultsSeverityKey),
-          CoachStepConfig(stepIndex: 7, targetKey: resultsTreatmentKey),
+          CoachStepConfig(
+            stepIndex: 6,
+            targetKey: resultsHeatmapKey,
+            spotlightRadius: const BorderRadius.all(Radius.circular(999)),
+          ),
           CoachStepConfig(stepIndex: 8, targetKey: resultsWeatherKey),
           CoachStepConfig(stepIndex: 9, targetKey: resultsTabsKey),
           CoachStepConfig(
             stepIndex: 10,
             targetKey: resultsAskFabKey,
-            spotlightPadding: const EdgeInsets.all(6),
-            spotlightRadius: const BorderRadius.all(Radius.circular(28)),
+            spotlightRadius: const BorderRadius.all(Radius.circular(18)),
           ),
           CoachStepConfig(
             stepIndex: 11,
             targetKey: resultsSaveBtnKey,
-            spotlightPadding: const EdgeInsets.all(6),
-            spotlightRadius: const BorderRadius.all(Radius.circular(28)),
+            spotlightRadius: const BorderRadius.all(Radius.circular(999)),
           ),
         ];
       case 'history':
         return [
           CoachStepConfig(stepIndex: 12, targetKey: historyFilterKey),
+          if (historyFirstRecordKey.currentContext != null)
+            CoachStepConfig(stepIndex: 13, targetKey: historyFirstRecordKey),
         ];
       case 'detail':
         return [
           CoachStepConfig(
-            stepIndex: 13,
+            stepIndex: 14,
             targetKey: detailPdfBtnKey,
-            spotlightPadding: const EdgeInsets.all(6),
-            spotlightRadius: const BorderRadius.all(Radius.circular(24)),
+            spotlightRadius: const BorderRadius.all(Radius.circular(999)),
           ),
         ];
       case 'dashboard':
         return [
-          CoachStepConfig(stepIndex: 14, targetKey: dashboardStatsKey),
+          CoachStepConfig(stepIndex: 15, targetKey: dashboardStatsKey),
         ];
       case 'settings':
         return [
-          CoachStepConfig(stepIndex: 15, targetKey: settingsLangKey),
-          const CoachStepConfig(stepIndex: 16, targetKey: null),
+          CoachStepConfig(stepIndex: 16, targetKey: settingsLangKey),
+          const CoachStepConfig(stepIndex: 17, targetKey: null),
         ];
       default:
         return [
@@ -394,10 +475,12 @@ class _InteractiveSpotlightOverlay extends StatefulWidget {
   });
 
   @override
-  State<_InteractiveSpotlightOverlay> createState() => _InteractiveSpotlightOverlayState();
+  State<_InteractiveSpotlightOverlay> createState() =>
+      _InteractiveSpotlightOverlayState();
 }
 
-class _InteractiveSpotlightOverlayState extends State<_InteractiveSpotlightOverlay>
+class _InteractiveSpotlightOverlayState
+    extends State<_InteractiveSpotlightOverlay>
     with SingleTickerProviderStateMixin {
   int _index = 0;
   Rect? _targetRect;
@@ -433,14 +516,12 @@ class _InteractiveSpotlightOverlayState extends State<_InteractiveSpotlightOverl
           ctx,
           duration: const Duration(milliseconds: 260),
           curve: Curves.easeInOut,
-          alignment: 0.35,
+          alignment: 0.4,
         );
-      } catch (_) {
-        // Not inside a Scrollable; safe to ignore.
-      }
+      } catch (_) {}
     }
 
-    await Future<void>.delayed(const Duration(milliseconds: 60));
+    await Future<void>.delayed(const Duration(milliseconds: 70));
     if (!mounted) return;
     _computeTargetRect();
   }
@@ -460,13 +541,14 @@ class _InteractiveSpotlightOverlayState extends State<_InteractiveSpotlightOverl
     final topLeft = renderObj.localToGlobal(Offset.zero);
     final size = renderObj.size;
     final pad = _currentConfig.spotlightPadding;
-    final raw = Rect.fromLTWH(
-      topLeft.dx - pad.left,
-      topLeft.dy - pad.top,
-      size.width + pad.left + pad.right,
-      size.height + pad.top + pad.bottom,
-    );
-    setState(() => _targetRect = raw);
+    setState(() {
+      _targetRect = Rect.fromLTWH(
+        topLeft.dx - pad.left,
+        topLeft.dy - pad.top,
+        size.width + pad.left + pad.right,
+        size.height + pad.top + pad.bottom,
+      );
+    });
   }
 
   void _next() {
@@ -489,33 +571,49 @@ class _InteractiveSpotlightOverlayState extends State<_InteractiveSpotlightOverl
   Widget build(BuildContext context) {
     final lang = Provider.of<LanguageProvider>(context, listen: false);
     final isTl = lang.isTagalog;
-    final media = MediaQuery.of(context);
-    final screenSize = media.size;
     final rect = _targetRect;
 
-    // Decide whether the callout card should sit below or above the spotlighted widget
-    bool placeBelow = true;
-    double cardTop = screenSize.height * 0.32;
-    if (rect != null) {
-      final spaceBelow = screenSize.height - rect.bottom - media.padding.bottom;
-      final spaceAbove = rect.top - media.padding.top;
-      placeBelow = spaceBelow >= 235 || spaceBelow >= spaceAbove;
-      if (placeBelow) {
-        cardTop = math.min(rect.bottom + 18, screenSize.height - 250);
-      } else {
-        cardTop = math.max(media.padding.top + 16, rect.top - 235);
-      }
+    // Centered Hero Card (Welcome / Ready or missing target) matching Figma v2 `tour.tsx`
+    if (rect == null) {
+      return Material(
+        color: Colors.transparent,
+        child: Stack(
+          children: [
+            Positioned.fill(
+              child: BackdropFilter(
+                filter: ImageFilter.blur(sigmaX: 4, sigmaY: 4),
+                child: Container(color: Colors.black.withValues(alpha: 0.78)),
+              ),
+            ),
+            Center(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 20),
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 360),
+                  child: _buildHeroCard(isTl),
+                ),
+              ),
+            ),
+          ],
+        ),
+      );
     }
 
-    final double arrowCenterX = rect != null
-        ? rect.center.dx.clamp(44.0, screenSize.width - 44.0)
-        : screenSize.width / 2;
+    // Spotlight + compact Kiko mascot callout card
+    final media = MediaQuery.of(context);
+    final screenH = media.size.height;
+    const estCardH = 190.0;
+    const gap = 14.0;
+    final spaceBelow = screenH - rect.bottom - media.padding.bottom;
+    final placeBelow = spaceBelow >= estCardH + gap + 8 || spaceBelow > rect.top;
+    final double cardTop = placeBelow
+        ? math.min(rect.bottom + gap, screenH - estCardH - media.padding.bottom - 12)
+        : math.max(media.padding.top + 12, rect.top - gap - estCardH);
 
     return Material(
       color: Colors.transparent,
       child: Stack(
         children: [
-          // 1. Dimmed backdrop with glowing animated cutout around target widget
           Positioned.fill(
             child: GestureDetector(
               behavior: HitTestBehavior.opaque,
@@ -534,30 +632,114 @@ class _InteractiveSpotlightOverlayState extends State<_InteractiveSpotlightOverl
               ),
             ),
           ),
-
-          // 2. Floating Coach-Mark Callout Card
           AnimatedPositioned(
-            duration: const Duration(milliseconds: 280),
+            duration: const Duration(milliseconds: 260),
             curve: Curves.easeOutCubic,
-            left: 16,
-            right: 16,
-            top: rect == null ? null : cardTop,
-            bottom: rect == null ? (screenSize.height * 0.25) : null,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
+            left: 12,
+            right: 12,
+            top: cardTop,
+            child: _buildCompactCard(isTl),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildHeroCard(bool isTl) {
+    final isFirstIntro = _currentConfig.stepIndex == 0;
+    final isLast = _index + 1 == widget.steps.length;
+
+    return Container(
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(24),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.32),
+            blurRadius: 28,
+            offset: const Offset(0, 12),
+          ),
+        ],
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          // Green gradient hero banner with curved hill silhouette and big Kiko sprite
+          SizedBox(
+            height: 210,
+            child: Stack(
+              alignment: Alignment.bottomCenter,
               children: [
-                if (rect != null && placeBelow)
-                  _PointerTriangle(
-                    centerX: arrowCenterX - 16,
-                    pointingUp: true,
+                Positioned.fill(
+                  child: Container(
+                    decoration: const BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        colors: [
+                          CropSightTheme.brandBorderSoft,
+                          CropSightTheme.brandSoft,
+                        ],
+                      ),
+                    ),
                   ),
-                _buildCoachCard(context, isTl),
-                if (rect != null && !placeBelow)
-                  _PointerTriangle(
-                    centerX: arrowCenterX - 16,
-                    pointingUp: false,
+                ),
+                Positioned(
+                  bottom: -64,
+                  child: Container(
+                    width: 260,
+                    height: 150,
+                    decoration: BoxDecoration(
+                      color: CropSightTheme.brandBorder.withValues(alpha: 0.58),
+                      borderRadius: const BorderRadius.all(
+                        Radius.elliptical(260, 150),
+                      ),
+                    ),
                   ),
+                ),
+                Image.asset(
+                  _currentStep.mascot,
+                  width: 196,
+                  height: 196,
+                  fit: BoxFit.contain,
+                ),
+              ],
+            ),
+          ),
+
+          Padding(
+            padding: const EdgeInsets.all(20),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                _buildDots(),
+                const SizedBox(height: 12),
+                Text(
+                  _currentStep.title(isTl),
+                  style: const TextStyle(
+                    fontSize: 20,
+                    fontWeight: FontWeight.bold,
+                    height: 1.2,
+                    color: CropSightTheme.brandDark,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  _currentStep.text(isTl),
+                  style: const TextStyle(
+                    fontSize: 14,
+                    height: 1.5,
+                    color: CropSightTheme.textSecondary,
+                  ),
+                ),
+                const SizedBox(height: 14),
+                _buildControls(
+                  isTl: isTl,
+                  isFirstIntro: isFirstIntro,
+                  isLast: isLast,
+                ),
               ],
             ),
           ),
@@ -566,184 +748,173 @@ class _InteractiveSpotlightOverlayState extends State<_InteractiveSpotlightOverl
     );
   }
 
-  Widget _buildCoachCard(BuildContext context, bool isTl) {
-    final total = widget.steps.length;
-    final isLast = _index + 1 == total;
+  Widget _buildCompactCard(bool isTl) {
+    final isLast = _index + 1 == widget.steps.length;
 
     return Container(
+      padding: const EdgeInsets.fromLTRB(4, 12, 16, 12),
       decoration: BoxDecoration(
-        color: const Color(0xFFF6F9F4),
-        borderRadius: BorderRadius.circular(22),
-        border: Border.all(color: const Color(0xFFB7DEC0), width: 1.5),
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.28),
+            color: Colors.black.withValues(alpha: 0.28),
             blurRadius: 24,
-            offset: const Offset(0, 10),
+            offset: const Offset(0, 8),
           ),
         ],
       ),
-      padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.center,
         children: [
-          // Top header bar: pill badge + Skip tour button
-          Row(
-            children: [
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                decoration: BoxDecoration(
-                  color: const Color(0xFF2E7D32).withOpacity(0.12),
-                  borderRadius: BorderRadius.circular(20),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const Icon(Icons.auto_awesome, size: 13, color: Color(0xFF2E7D32)),
-                    const SizedBox(width: 5),
-                    Text(
-                      isTl
-                          ? 'Gabay ${_index + 1} sa $total'
-                          : 'Tip ${_index + 1} of $total',
-                      style: const TextStyle(
-                        fontSize: 11.5,
-                        fontWeight: FontWeight.w800,
-                        color: Color(0xFF2E7D32),
-                        letterSpacing: 0.3,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const Spacer(),
-              TextButton(
-                onPressed: widget.onSkipAll,
-                style: TextButton.styleFrom(
-                  foregroundColor: Colors.grey.shade700,
-                  visualDensity: VisualDensity.compact,
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                ),
-                child: Text(
-                  isTl ? 'Laktawan' : 'Skip tour',
-                  style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
-                ),
-              ),
-            ],
+          Image.asset(
+            _currentStep.mascot,
+            width: 92,
+            height: 118,
+            fit: BoxFit.contain,
           ),
-          const SizedBox(height: 6),
-
-          // Mascot + Title & Explanation
-          AnimatedSwitcher(
-            duration: const Duration(milliseconds: 220),
-            child: Row(
-              key: ValueKey<int>(_currentConfig.stepIndex),
-              crossAxisAlignment: CrossAxisAlignment.center,
+          const SizedBox(width: 4),
+          Expanded(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Container(
-                  width: 82,
-                  height: 82,
-                  padding: const EdgeInsets.all(4),
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(16),
-                    border: Border.all(color: Colors.green.shade100),
-                  ),
-                  child: Image.asset(
-                    _currentStep.mascot,
-                    fit: BoxFit.contain,
-                    filterQuality: FilterQuality.medium,
+                _buildDots(),
+                const SizedBox(height: 8),
+                Text(
+                  _currentStep.title(isTl),
+                  style: const TextStyle(
+                    fontSize: 16.5,
+                    fontWeight: FontWeight.bold,
+                    height: 1.2,
+                    color: CropSightTheme.brandDark,
                   ),
                 ),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        _currentStep.title(isTl),
-                        style: const TextStyle(
-                          fontSize: 17.5,
-                          fontWeight: FontWeight.w800,
-                          color: Color(0xFF1B3B1E),
-                          height: 1.2,
-                        ),
-                      ),
-                      const SizedBox(height: 6),
-                      Text(
-                        _currentStep.text(isTl),
-                        style: TextStyle(
-                          fontSize: 13.5,
-                          height: 1.38,
-                          color: Colors.grey.shade800,
-                        ),
-                      ),
-                    ],
+                const SizedBox(height: 4),
+                Text(
+                  _currentStep.text(isTl),
+                  style: const TextStyle(
+                    fontSize: 13,
+                    height: 1.38,
+                    color: CropSightTheme.textSecondary,
                   ),
+                ),
+                const SizedBox(height: 12),
+                _buildControls(
+                  isTl: isTl,
+                  isFirstIntro: false,
+                  isLast: isLast,
                 ),
               ],
             ),
           ),
-          const SizedBox(height: 14),
-
-          // Bottom row: step dots + Back / Next buttons
-          Row(
-            children: [
-              // Animated step indicator dots
-              Row(
-                mainAxisSize: MainAxisSize.min,
-                children: List.generate(total, (i) {
-                  final active = i == _index;
-                  return AnimatedContainer(
-                    duration: const Duration(milliseconds: 220),
-                    margin: const EdgeInsets.only(right: 5),
-                    height: 7,
-                    width: active ? 20 : 7,
-                    decoration: BoxDecoration(
-                      color: active ? const Color(0xFF2E7D32) : Colors.green.shade200,
-                      borderRadius: BorderRadius.circular(4),
-                    ),
-                  );
-                }),
-              ),
-              const Spacer(),
-              if (_index > 0)
-                TextButton(
-                  onPressed: _prev,
-                  style: TextButton.styleFrom(
-                    foregroundColor: const Color(0xFF2E7D32),
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                  ),
-                  child: Text(
-                    isTl ? 'Bumalik' : 'Back',
-                    style: const TextStyle(fontWeight: FontWeight.w700),
-                  ),
-                ),
-              const SizedBox(width: 6),
-              FilledButton.icon(
-                onPressed: _next,
-                style: FilledButton.styleFrom(
-                  backgroundColor: const Color(0xFF2E7D32),
-                  foregroundColor: Colors.white,
-                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(24),
-                  ),
-                ),
-                icon: Icon(
-                  isLast ? Icons.check_circle_outline : Icons.arrow_forward_rounded,
-                  size: 17,
-                ),
-                label: Text(
-                  isLast
-                      ? (isTl ? 'Nakuha ko' : 'Got it')
-                      : (isTl ? 'Susunod' : 'Next'),
-                  style: const TextStyle(fontWeight: FontWeight.w700),
-                ),
-              ),
-            ],
-          ),
         ],
       ),
+    );
+  }
+
+  Widget _buildDots() {
+    final total = widget.steps.length;
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: List.generate(total, (i) {
+        final active = i == _index;
+        return AnimatedContainer(
+          duration: const Duration(milliseconds: 200),
+          margin: const EdgeInsets.only(right: 4),
+          height: 6,
+          width: active ? 16 : 6,
+          decoration: BoxDecoration(
+            color: active
+                ? CropSightTheme.brand
+                : CropSightTheme.brandBorderSoft,
+            borderRadius: BorderRadius.circular(999),
+          ),
+        );
+      }),
+    );
+  }
+
+  Widget _buildControls({
+    required bool isTl,
+    required bool isFirstIntro,
+    required bool isLast,
+  }) {
+    final nextText = isLast
+        ? (isTl ? 'Simulan na' : 'Let’s go')
+        : isFirstIntro
+            ? (isTl ? 'Simulan' : 'Start tour')
+            : (isTl ? 'Susunod' : 'Next');
+
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: [
+        TextButton(
+          onPressed: widget.onSkipAll,
+          style: TextButton.styleFrom(
+            foregroundColor: CropSightTheme.textMuted,
+            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
+            minimumSize: Size.zero,
+            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+          ),
+          child: Text(
+            isTl ? 'Laktawan' : 'Skip tour',
+            style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500),
+          ),
+        ),
+        Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (_index > 0) ...[
+              Material(
+                color: Colors.transparent,
+                shape: const CircleBorder(),
+                clipBehavior: Clip.antiAlias,
+                child: InkWell(
+                  onTap: _prev,
+                  child: const SizedBox(
+                    width: 36,
+                    height: 36,
+                    child: Icon(
+                      Icons.arrow_back,
+                      size: 20,
+                      color: CropSightTheme.brand,
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 4),
+            ],
+            FilledButton(
+              onPressed: _next,
+              style: FilledButton.styleFrom(
+                backgroundColor: CropSightTheme.brand,
+                foregroundColor: Colors.white,
+                shape: const StadiumBorder(),
+                padding: const EdgeInsets.fromLTRB(16, 0, 12, 0),
+                minimumSize: const Size(0, 36),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    nextText,
+                    style: const TextStyle(
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                  const SizedBox(width: 4),
+                  Icon(
+                    isLast ? Icons.check : Icons.arrow_forward,
+                    size: 18,
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ],
     );
   }
 }
@@ -762,7 +933,7 @@ class _SpotlightPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final fullRect = Offset.zero & size;
-    final backdropPaint = Paint()..color = Colors.black.withOpacity(0.68);
+    final backdropPaint = Paint()..color = Colors.black.withValues(alpha: 0.70);
 
     if (targetRect == null) {
       canvas.drawRect(fullRect, backdropPaint);
@@ -777,21 +948,23 @@ class _SpotlightPainter extends CustomPainter {
 
     canvas.drawPath(cutoutPath, backdropPaint);
 
-    // Outer pulsing halo ring
+    // Outer pulsing soft green halo
     final inflate = 3.0 + (pulseValue * 5.0);
     final haloRRect = borderRadius.toRRect(targetRect!.inflate(inflate));
     final haloPaint = Paint()
       ..style = PaintingStyle.stroke
-      ..strokeWidth = 2.5
-      ..color = const Color(0xFF81C784).withOpacity(0.75 - pulseValue * 0.35);
+      ..strokeWidth = 3.0
+      ..color = CropSightTheme.brandBorder.withValues(
+        alpha: 0.72 - pulseValue * 0.30,
+      );
     canvas.drawRRect(haloRRect, haloPaint);
 
-    // Crisp inner highlight border
-    final borderPaint = Paint()
+    // Crisp inner ring
+    final ringPaint = Paint()
       ..style = PaintingStyle.stroke
-      ..strokeWidth = 2.2
-      ..color = const Color(0xFF66BB6A);
-    canvas.drawRRect(rrect, borderPaint);
+      ..strokeWidth = 2.5
+      ..color = CropSightTheme.brandBorder;
+    canvas.drawRRect(rrect, ringPaint);
   }
 
   @override
@@ -799,62 +972,5 @@ class _SpotlightPainter extends CustomPainter {
     return oldDelegate.targetRect != targetRect ||
         oldDelegate.pulseValue != pulseValue ||
         oldDelegate.borderRadius != borderRadius;
-  }
-}
-
-class _PointerTriangle extends StatelessWidget {
-  final double centerX;
-  final bool pointingUp;
-
-  const _PointerTriangle({
-    required this.centerX,
-    required this.pointingUp,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return CustomPaint(
-      size: const Size(double.infinity, 11),
-      painter: _TrianglePainter(centerX: centerX, pointingUp: pointingUp),
-    );
-  }
-}
-
-class _TrianglePainter extends CustomPainter {
-  final double centerX;
-  final bool pointingUp;
-
-  _TrianglePainter({required this.centerX, required this.pointingUp});
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final paint = Paint()
-      ..color = const Color(0xFFF6F9F4)
-      ..style = PaintingStyle.fill;
-
-    final strokePaint = Paint()
-      ..color = const Color(0xFFB7DEC0)
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.5;
-
-    final double x = centerX.clamp(28.0, size.width - 28.0);
-    final path = Path();
-    if (pointingUp) {
-      path.moveTo(x - 10, size.height);
-      path.lineTo(x, 0);
-      path.lineTo(x + 10, size.height);
-    } else {
-      path.moveTo(x - 10, 0);
-      path.lineTo(x, size.height);
-      path.lineTo(x + 10, 0);
-    }
-    path.close();
-    canvas.drawPath(path, paint);
-    canvas.drawPath(path, strokePaint);
-  }
-
-  @override
-  bool shouldRepaint(covariant _TrianglePainter oldDelegate) {
-    return oldDelegate.centerX != centerX || oldDelegate.pointingUp != pointingUp;
   }
 }
