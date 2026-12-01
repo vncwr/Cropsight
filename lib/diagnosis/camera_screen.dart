@@ -360,12 +360,22 @@ class _CameraScreenState extends State<CameraScreen>
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    const Icon(Icons.memory, size: 14, color: Colors.white),
+                    Icon(
+                      unifiedLoaded || InferenceService.hasAnyTfliteModel
+                          ? Icons.memory
+                          : Icons.warning_amber_rounded,
+                      size: 14,
+                      color: unifiedLoaded || InferenceService.hasAnyTfliteModel
+                          ? Colors.white
+                          : const Color(0xFFFFCA28),
+                    ),
                     const SizedBox(width: 6),
                     Text(
                       unifiedLoaded
                           ? lang.t('unified_model_ready')
-                          : lang.t('auto_model_ready'),
+                          : InferenceService.hasAnyTfliteModel
+                              ? lang.t('auto_model_ready')
+                              : 'AI model offline (check logs)',
                       style: const TextStyle(
                         color: Colors.white,
                         fontSize: 11,

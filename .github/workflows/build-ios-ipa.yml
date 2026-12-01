@@ -28,13 +28,28 @@ jobs:
       - name: Build unsigned iOS release app
         run: flutter build ios --release --no-codesign
 
-      - name: Verify unified TFLite model and assets inside Runner.app
+      - name: Verify unified TFLite model, assets, and LiteRT C symbols inside Runner.app
         run: |
           ASSETS_DIR="build/ios/iphoneos/Runner.app/Frameworks/App.framework/flutter_assets"
           test -f "$ASSETS_DIR/assets/model/cropsight_unified_model.tflite"
           test -f "$ASSETS_DIR/assets/model/cropsight_unified_labels.txt"
           test -f "$ASSETS_DIR/assets/icons/cropsight_logo_v2.png"
           echo "Verified unified model, labels, and cleaned logo inside Runner.app"
+
+          FOUND_SYM=0
+          while IFS= read -r bin; do
+            if file "$bin" | grep -q "Mach-O"; then
+              if xcrun nm -gU "$bin" 2>/dev/null | grep -q "_TfLiteInterpreterCreate"; then
+                echo "Verified exported _TfLiteInterpreterCreate symbol in: $bin"
+                FOUND_SYM=1
+              fi
+            fi
+          done < <(find build/ios/iphoneos/Runner.app -maxdepth 4 -type f)
+          if [ "$FOUND_SYM" -ne 1 ]; then
+            echo "ERROR: _TfLiteInterpreterCreate symbol not found in Runner.app binaries!"
+            find build/ios/iphoneos/Runner.app/Frameworks -maxdepth 3
+            exit 1
+          fi
 
       - name: Package Runner.app into CropSight-v2.ipa
         run: |

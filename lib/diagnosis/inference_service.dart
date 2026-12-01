@@ -3,7 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:image/image.dart' as img;
-import 'package:tflite_flutter/tflite_flutter.dart';
+import 'package:flutter_litert/flutter_litert.dart';
 import '../models/crop_catalog.dart';
 import 'leaf_validation_service.dart';
 import 'preprocessing.dart';
@@ -84,6 +84,7 @@ class InferenceService {
   static bool _unifiedChecked = false;
   static _LoadedTfliteModel? _gatekeeper;
   static bool _gatekeeperChecked = false;
+  static String? _lastLoadError;
 
   static const String _unifiedModelAsset =
       'assets/model/cropsight_unified_model.tflite';
@@ -100,6 +101,8 @@ class InferenceService {
 
   static bool get hasUnifiedModel => _unifiedModel != null;
   static bool get hasGatekeeperModel => _gatekeeper != null;
+  static bool get hasAnyTfliteModel => _unifiedModel != null || _models.isNotEmpty;
+  static String? get lastLoadError => _lastLoadError;
   static bool get isAutoDetectFullyTrained =>
       hasUnifiedModel || hasGatekeeperModel;
 
@@ -191,13 +194,16 @@ class InferenceService {
       if (labels.isEmpty ||
           outputShape.length < 2 ||
           outputShape[1] != labels.length) {
-        debugPrint(
-          'CropSight ML [$id]: invalid labels/outputShape mismatch ($outputShape vs ${labels.length}).',
-        );
+        _lastLoadError =
+            '[$id] invalid labels/outputShape mismatch ($outputShape vs ${labels.length})';
+        debugPrint('CropSight ML $_lastLoadError');
         interpreter.close();
         return null;
       }
 
+      if (id == 'unified_cropsight') {
+        _lastLoadError = null;
+      }
       debugPrint(
         'CropSight ML [$id] initialized: input=$inputShape, output=$outputShape, classes=$labels',
       );
@@ -208,6 +214,7 @@ class InferenceService {
         outputShape: outputShape,
       );
     } catch (e) {
+      _lastLoadError = '[$id] $e';
       debugPrint('CropSight ML [$id] load notice ($modelPath): $e');
       return null;
     }
@@ -382,6 +389,24 @@ class InferenceService {
         selected: single,
         leafMetrics: leafCheck.metrics,
         bypassCropMismatch: true,
+      );
+    }
+
+    // On iOS/Android devices, never silently mislabel arbitrary leaves as Rice if
+    // the native TFLite runtime failed to initialize — surface uncertainScan instead.
+    if (Platform.isIOS || Platform.isAndroid) {
+      debugPrint(
+        'CropSight ML [auto] ERROR: no TFLite model loaded on ${Platform.operatingSystem}. '
+        'lastLoadError=$_lastLoadError',
+      );
+      return InferenceResult(
+        'Brownspot',
+        0.0,
+        cropId: 'rice',
+        isBetaModel: false,
+        status: ScanStatus.uncertainScan,
+        leafMetrics: leafCheck.metrics,
+        normalizedEntropy: 1.0,
       );
     }
 
