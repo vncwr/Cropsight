@@ -1,0 +1,21 @@
+{
+  "model_version": "v2_efficientnetv2b2_260_fp16",
+  "backbone": "EfficientNetV2B2",
+  "input_shape": [
+    1,
+    260,
+    260,
+    3
+  ],
+  "input_range": "[-1.0, 1.0]",
+  "output_shape": [
+    1,
+    35
+  ],
+  "quantization": "float16",
+  "num_classes": 35,
+  "overall_test_acc_single": 93.99,
+  "overall_test_acc_tta3": 94.26,
+  "crop_id_acc": 100.0,
+  "tflite_size_mb": 18.14
+}

@@ -45,6 +45,8 @@ class InferenceResult {
   final LeafValidationMetrics? leafMetrics;
   final double normalizedEntropy;
   final ModelPredictionSummary? alternativeCropMatch;
+  final String? secondaryLabel;
+  final double? secondaryConfidence;
 
   const InferenceResult(
     this.label,
@@ -56,12 +58,18 @@ class InferenceResult {
     this.leafMetrics,
     this.normalizedEntropy = 0.0,
     this.alternativeCropMatch,
+    this.secondaryLabel,
+    this.secondaryConfidence,
   });
 
   bool get isRejected =>
       status == ScanStatus.rejectedNotLeaf || status == ScanStatus.uncertainScan;
   bool get hasCropMismatch =>
       status == ScanStatus.cropMismatch && alternativeCropMatch != null;
+  bool get hasSecondaryDifferential =>
+      secondaryLabel != null &&
+      secondaryConfidence != null &&
+      secondaryLabel != label;
 }
 
 class _LoadedTfliteModel {
@@ -232,7 +240,10 @@ class InferenceService {
   /// 3. Fallback (until unified 8-class model is added): Optional `crop_gatekeeper.tflite`,
   ///    otherwise dual Rice + Corn TFLite evaluation that auto-selects when one model is
   ///    decisively sharper and prompts Rice-vs-Corn confirmation when both are tied.
-  static Future<InferenceResult> runAutoInference(File imageFile) async {
+  static Future<InferenceResult> runAutoInference(
+    File imageFile, {
+    bool isCameraCapture = false,
+  }) async {
     // Stage 1: On-device non-leaf / foot / skin / blank gate
     final leafCheck = await LeafValidationService.validateFile(imageFile);
     debugPrint(
@@ -262,6 +273,7 @@ class InferenceService {
         imageFile,
         width: inputWidth,
         height: inputHeight,
+        cropToCenterViewfinder: isCameraCapture,
       );
       final probs = _runLoadedModelRaw(
         model: unified,
@@ -296,6 +308,7 @@ class InferenceService {
         imageFile,
         width: inputWidth,
         height: inputHeight,
+        cropToCenterViewfinder: isCameraCapture,
       );
 
       // Optional Stage-1 gatekeeper if present
@@ -428,6 +441,7 @@ class InferenceService {
     File imageFile,
     String cropId, {
     bool bypassCropMismatch = false,
+    bool isCameraCapture = false,
   }) async {
     final crop = CropCatalog.cropById(cropId);
 
@@ -460,6 +474,7 @@ class InferenceService {
         imageFile,
         width: inputWidth,
         height: inputHeight,
+        cropToCenterViewfinder: isCameraCapture,
       );
       final probs = _runLoadedModelRaw(
         model: unified,
@@ -488,6 +503,7 @@ class InferenceService {
           imageFile,
           width: inputWidth,
           height: inputHeight,
+          cropToCenterViewfinder: isCameraCapture,
         );
 
         // Stage 2 (optional): dedicated Stage-1 gatekeeper TFLite if bundled
@@ -773,6 +789,26 @@ class InferenceService {
       );
     }
 
+    // Identify strongest intra-crop runner-up for differential display when
+    // two diseases within the same crop share meaningful probability mass.
+    String? secondSameCropLabel;
+    double secondSameCropProb = 0.0;
+    for (int i = 0; i < count; i++) {
+      final raw = probabilities[i];
+      if (!raw.isFinite) continue;
+      final parsed = parseUnifiedLabel(labels[i]);
+      if (parsed == null || parsed.$1 != detectedCropId) continue;
+      if (parsed.$2 == canonicalLabel) continue;
+      final p = raw.clamp(0.0, 1.0);
+      if (p > secondSameCropProb) {
+        secondSameCropProb = p;
+        secondSameCropLabel = parsed.$2;
+      }
+    }
+    final showDifferential = secondSameCropLabel != null &&
+        secondSameCropProb >= 0.15 &&
+        summary.confidence < 0.88;
+
     return InferenceResult(
       canonicalLabel,
       summary.confidence,
@@ -781,6 +817,8 @@ class InferenceService {
       status: ScanStatus.valid,
       leafMetrics: leafMetrics,
       normalizedEntropy: summary.normalizedEntropy,
+      secondaryLabel: showDifferential ? secondSameCropLabel : null,
+      secondaryConfidence: showDifferential ? secondSameCropProb : null,
     );
   }
 

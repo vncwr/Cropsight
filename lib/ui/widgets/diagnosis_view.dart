@@ -19,6 +19,8 @@ class DiagnosisView extends StatefulWidget {
   final DiagnosisRecord record;
   final DiagnosisViewMode mode;
   final String? treatmentText;
+  final String? secondaryDiseaseClass;
+  final double? secondaryConfidence;
   final bool isLoadingWeather;
   final bool isLoadingSeverity;
   final bool isLoadingSources;
@@ -32,6 +34,8 @@ class DiagnosisView extends StatefulWidget {
     required this.record,
     required this.mode,
     this.treatmentText,
+    this.secondaryDiseaseClass,
+    this.secondaryConfidence,
     this.isLoadingWeather = false,
     this.isLoadingSeverity = false,
     this.isLoadingSources = false,
@@ -218,6 +222,44 @@ class _DiagnosisViewState extends State<DiagnosisView> {
                 ],
                 const SizedBox(height: 12),
                 ConfidenceIndicator(confidence: record.confidence),
+                if (widget.secondaryDiseaseClass != null &&
+                    widget.secondaryConfidence != null &&
+                    widget.secondaryDiseaseClass != record.diseaseClass) ...[
+                  const SizedBox(height: 8),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 6,
+                    ),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFFFF8E1),
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(color: const Color(0xFFFFE082)),
+                    ),
+                    child: Row(
+                      children: [
+                        const Icon(
+                          Icons.info_outline,
+                          size: 15,
+                          color: Color(0xFFE65100),
+                        ),
+                        const SizedBox(width: 6),
+                        Expanded(
+                          child: Text(
+                            lang.isTagalog
+                                ? 'Maaari ring suriin: ${lang.diseaseName(widget.secondaryDiseaseClass!)} (${(widget.secondaryConfidence! * 100).toStringAsFixed(0)}%)'
+                                : 'Also consider: ${lang.diseaseName(widget.secondaryDiseaseClass!)} (${(widget.secondaryConfidence! * 100).toStringAsFixed(0)}%)',
+                            style: const TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w500,
+                              color: Color(0xFF5D4037),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
                 const SizedBox(height: 14),
                 Container(
                   key: widget.mode == DiagnosisViewMode.result

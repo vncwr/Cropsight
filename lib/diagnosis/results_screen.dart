@@ -26,11 +26,13 @@ import 'severity_service.dart';
 class ResultsScreen extends StatefulWidget {
   final File imageFile;
   final String? cropId;
+  final bool isCameraCapture;
 
   const ResultsScreen({
     super.key,
     required this.imageFile,
     this.cropId,
+    this.isCameraCapture = false,
   });
 
   @override
@@ -70,11 +72,15 @@ class _ResultsScreenState extends State<ResultsScreen> {
   }) async {
     try {
       final result = targetCropId == null
-          ? await InferenceService.runAutoInference(widget.imageFile)
+          ? await InferenceService.runAutoInference(
+              widget.imageFile,
+              isCameraCapture: widget.isCameraCapture,
+            )
           : await InferenceService.runInferenceForCrop(
               widget.imageFile,
               targetCropId,
               bypassCropMismatch: bypassCropMismatch,
+              isCameraCapture: widget.isCameraCapture,
             );
 
       // Stop before weather/Overpass/LLM if non-leaf, uncertain, or crop mismatch.
@@ -143,6 +149,8 @@ class _ResultsScreenState extends State<ResultsScreen> {
           status: ScanStatus.valid,
           leafMetrics: accepted.leafMetrics,
           normalizedEntropy: accepted.normalizedEntropy,
+          secondaryLabel: accepted.secondaryLabel,
+          secondaryConfidence: accepted.secondaryConfidence,
         );
         _treatmentText = loadedTreatment;
         _isAnalyzing = false;
@@ -927,6 +935,8 @@ class _ResultsScreenState extends State<ResultsScreen> {
         record: record,
         mode: DiagnosisViewMode.result,
         treatmentText: _treatmentText,
+        secondaryDiseaseClass: res.secondaryLabel,
+        secondaryConfidence: res.secondaryConfidence,
         isLoadingWeather: _isLoadingWeather,
         isLoadingSeverity: _isLoadingSeverity,
         isLoadingSources: _isLoadingSources,

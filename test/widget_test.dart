@@ -8,6 +8,7 @@ import 'package:provider/provider.dart';
 import 'package:cropsight/app.dart';
 import 'package:cropsight/diagnosis/inference_service.dart';
 import 'package:cropsight/diagnosis/leaf_validation_service.dart';
+import 'package:cropsight/diagnosis/preprocessing.dart';
 import 'package:cropsight/diagnosis/severity_service.dart';
 import 'package:cropsight/localization/language_provider.dart';
 import 'package:cropsight/models/crop_catalog.dart';
@@ -134,8 +135,9 @@ void main() {
       expect(bananaRes.status, ScanStatus.valid);
       expect(bananaRes.cropId, 'banana');
       expect(bananaRes.label, 'BlackSigatoka');
+      expect(bananaRes.secondaryLabel, isNull);
 
-      // 35-class evaluator: Cassava intra-crop split (high Cassava crop mass 95%, top-1 58%) -> valid
+      // 35-class evaluator: Cassava intra-crop split (high Cassava crop mass 95%, top-1 58%) -> valid + differential
       final cassavaProbs = List<double>.filled(35, 0.001);
       cassavaProbs[labels.indexOf('cassava__mosaic_disease')] = 0.58;
       cassavaProbs[labels.indexOf('cassava__brown_streak_disease')] = 0.25;
@@ -147,6 +149,8 @@ void main() {
       expect(cassavaRes.status, ScanStatus.valid);
       expect(cassavaRes.cropId, 'cassava');
       expect(cassavaRes.label, 'CassavaMosaic');
+      expect(cassavaRes.secondaryLabel, 'CassavaBrownStreak');
+      expect(cassavaRes.secondaryConfidence, closeTo(0.25, 1e-6));
 
       // 35-class evaluator: OOD flat spread across crops -> uncertainScan
       final flatProbs = List<double>.filled(35, 1.0 / 35.0);
@@ -527,6 +531,48 @@ void main() {
       expect(tiedBoth.status, ScanStatus.cropMismatch);
       expect(tiedBoth.hasCropMismatch, isTrue);
     });
+
+    test('Preprocessing uses anti-aliased resizing, [-1, 1] scaling, and optional viewfinder center-crop', () {
+      // 1. 1px checkerboard downsampled 4x must average near 0.0 (not nearest-neighbor -1/+1 aliasing)
+      final checker = img.Image(width: 128, height: 128);
+      for (int y = 0; y < 128; y++) {
+        for (int x = 0; x < 128; x++) {
+          final v = ((x + y) % 2 == 0) ? 255 : 0;
+          checker.setPixelRgb(x, y, v, v, v);
+        }
+      }
+      final checkerBytes = Uint8List.fromList(img.encodePng(checker));
+      final avgTensor = Preprocessing.preprocessBytes(checkerBytes, width: 32, height: 32);
+      expect(avgTensor.length, 32 * 32 * 3);
+      final meanVal = avgTensor.reduce((a, b) => a + b) / avgTensor.length;
+      expect(meanVal.abs(), lessThan(0.15));
+
+      // 2. Wide 400x300 frame with red outer background and green center leaf:
+      //    cropToCenterViewfinder=true must isolate pure green center (no red border pixels).
+      final framed = img.Image(width: 400, height: 300);
+      for (int y = 0; y < 300; y++) {
+        for (int x = 0; x < 400; x++) {
+          final inCenter = x >= 80 && x < 320 && y >= 30 && y < 270;
+          if (inCenter) {
+            framed.setPixelRgb(x, y, 0, 255, 0);
+          } else {
+            framed.setPixelRgb(x, y, 255, 0, 0);
+          }
+        }
+      }
+      final framedBytes = Uint8List.fromList(img.encodePng(framed));
+      final croppedTensor = Preprocessing.preprocessBytes(
+        framedBytes,
+        width: 260,
+        height: 260,
+        cropToCenterViewfinder: true,
+      );
+      expect(croppedTensor.length, 260 * 260 * 3);
+      // Corner pixel (0,0) of cropped tensor should be green (-1, +1, -1), NOT red (+1, -1, -1)
+      expect(croppedTensor[0], lessThan(-0.9));
+      expect(croppedTensor[1], greaterThan(0.9));
+      expect(croppedTensor[2], lessThan(-0.9));
+    });
   });
 
   testWidgets('HomeScreen removes manual crop selector and displays Auto-Detect AI',
@@ -621,11 +667,13 @@ void main() {
       );
     }
 
-    // 1. DiagnosisView for Corn Gray_Leaf_Spot (validated, NOT beta!)
+    // 1. DiagnosisView for Corn Gray_Leaf_Spot (validated, NOT beta!) + differential note
     await tester.pumpWidget(wrap(Scaffold(
       body: DiagnosisView(
         record: cornRecord,
         mode: DiagnosisViewMode.result,
+        secondaryDiseaseClass: 'Blight',
+        secondaryConfidence: 0.22,
         onSave: () {},
       ),
     )));
@@ -633,6 +681,7 @@ void main() {
     expect(find.text('CORN MODULE'), findsOneWidget);
     expect(find.text('BETA MODEL'), findsNothing);
     expect(find.text('Disease: Gray Leaf Spot'), findsOneWidget);
+    expect(find.text('Also consider: Northern Corn Leaf Blight (22%)'), findsOneWidget);
     expect(find.text('Cercospora zeae-maydis'), findsOneWidget);
 
     await tester.tap(find.text('FORENSIC ANALYSIS'));

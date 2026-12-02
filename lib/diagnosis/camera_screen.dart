@@ -84,7 +84,7 @@ class _CameraScreenState extends State<CameraScreen>
     try {
       final XFile file = await _controller!.takePicture();
       if (!mounted) return;
-      _navigateToResults(File(file.path));
+      _navigateToResults(File(file.path), isCameraCapture: true);
     } catch (e) {
       debugPrint('Capture error: $e');
       if (mounted) {
@@ -131,11 +131,14 @@ class _CameraScreenState extends State<CameraScreen>
     }
   }
 
-  void _navigateToResults(File image) {
+  void _navigateToResults(File image, {bool isCameraCapture = false}) {
     Navigator.push(
       context,
       MaterialPageRoute(
-        builder: (_) => ResultsScreen(imageFile: image),
+        builder: (_) => ResultsScreen(
+          imageFile: image,
+          isCameraCapture: isCameraCapture,
+        ),
       ),
     );
   }
