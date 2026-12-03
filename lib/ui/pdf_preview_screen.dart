@@ -1,10 +1,10 @@
-import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import '../diagnosis/severity_service.dart';
 import '../models/crop_catalog.dart';
 import '../reports/pdf_report_service.dart';
 import '../storage/diagnosis_record.dart';
+import '../utils/platform_media.dart';
 import 'theme/cropsight_theme.dart';
 import 'widgets/cs_components.dart';
 import 'widgets/vector_radar_map.dart';
@@ -43,10 +43,10 @@ class _PdfPreviewScreenState extends State<PdfPreviewScreen> {
     if (_busy) return;
     setState(() => _busy = true);
     try {
-      final file = await PdfReportService.saveReportToDevice(widget.record);
+      final savedLocation =
+          await PdfReportService.saveReportToDevice(widget.record);
       if (mounted) {
-        final name = file.path.split(Platform.pathSeparator).last;
-        showCsToast(context, 'Saved to CropSight_Reports/$name');
+        showCsToast(context, 'Saved to $savedLocation');
       }
     } catch (e) {
       if (mounted) showCsToast(context, 'Save failed: $e');
@@ -495,10 +495,11 @@ class _ReportPageOne extends StatelessWidget {
                   children: [
                     ClipRRect(
                       borderRadius: BorderRadius.circular(6),
-                      child: record.imagePath.isNotEmpty &&
-                              File(record.imagePath).existsSync()
-                          ? Image.file(
-                              File(record.imagePath),
+                      child: mediaExists(
+                              record.imagePath, record.imageBytes)
+                          ? buildMediaImage(
+                              imagePath: record.imagePath,
+                              imageBytes: record.imageBytes,
                               width: 260,
                               height: 260,
                               fit: BoxFit.cover,

@@ -1,4 +1,3 @@
-import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
@@ -6,6 +5,7 @@ import '../localization/language_provider.dart';
 import '../models/crop_catalog.dart';
 import '../storage/diagnosis_record.dart';
 import '../storage/local_storage_service.dart';
+import '../utils/platform_media.dart';
 import 'record_detail_screen.dart';
 import 'theme/cropsight_theme.dart';
 import 'tutorial_overlay.dart';
@@ -84,7 +84,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
                   ),
                   child: Row(
                     children: [
-                      _recordAvatar(record.imagePath, size: 40),
+                      _recordAvatar(record, size: 40),
                       const SizedBox(width: 12),
                       Expanded(
                         child: Column(
@@ -188,8 +188,8 @@ class _HistoryScreenState extends State<HistoryScreen> {
     }
   }
 
-  Widget _recordAvatar(String imagePath, {double size = 48}) {
-    final exists = imagePath.isNotEmpty && File(imagePath).existsSync();
+  Widget _recordAvatar(DiagnosisRecord record, {double size = 48}) {
+    final exists = mediaExists(record.imagePath, record.imageBytes);
     return Container(
       width: size,
       height: size,
@@ -200,7 +200,13 @@ class _HistoryScreenState extends State<HistoryScreen> {
       ),
       clipBehavior: Clip.antiAlias,
       child: exists
-          ? Image.file(File(imagePath), fit: BoxFit.cover)
+          ? buildMediaImage(
+              imagePath: record.imagePath,
+              imageBytes: record.imageBytes,
+              width: size,
+              height: size,
+              fit: BoxFit.cover,
+            )
           : const Icon(
               Icons.image_not_supported,
               size: 20,
@@ -510,7 +516,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
                                     16, 12, 8, 12),
                                 child: Row(
                                   children: [
-                                    _recordAvatar(record.imagePath, size: 48),
+                                    _recordAvatar(record, size: 48),
                                     const SizedBox(width: 14),
                                     Expanded(
                                       child: Column(

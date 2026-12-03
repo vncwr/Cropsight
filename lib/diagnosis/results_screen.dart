@@ -1,8 +1,10 @@
 import 'dart:convert';
-import 'dart:io';
+import 'dart:math' as math;
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:geolocator/geolocator.dart';
+import 'package:image/image.dart' as img;
 import 'package:provider/provider.dart';
 import 'package:uuid/uuid.dart';
 import '../localization/language_provider.dart';
@@ -19,18 +21,21 @@ import '../ui/tutorial_overlay.dart';
 import '../ui/widgets/agronomist_chat_sheet.dart';
 import '../ui/widgets/cs_components.dart';
 import '../ui/widgets/diagnosis_view.dart';
+import '../utils/platform_media.dart';
 import 'inference_service.dart';
 import 'leaf_validation_service.dart';
 import 'severity_service.dart';
 
 class ResultsScreen extends StatefulWidget {
-  final File imageFile;
+  final String imagePath;
+  final Uint8List? imageBytes;
   final String? cropId;
   final bool isCameraCapture;
 
   const ResultsScreen({
     super.key,
-    required this.imageFile,
+    this.imagePath = '',
+    this.imageBytes,
     this.cropId,
     this.isCameraCapture = false,
   });
@@ -72,13 +77,15 @@ class _ResultsScreenState extends State<ResultsScreen> {
   }) async {
     try {
       final result = targetCropId == null
-          ? await InferenceService.runAutoInference(
-              widget.imageFile,
+          ? await InferenceService.runAutoInferenceSource(
+              imagePath: widget.imagePath,
+              imageBytes: widget.imageBytes,
               isCameraCapture: widget.isCameraCapture,
             )
-          : await InferenceService.runInferenceForCrop(
-              widget.imageFile,
-              targetCropId,
+          : await InferenceService.runInferenceForCropSource(
+              imagePath: widget.imagePath,
+              imageBytes: widget.imageBytes,
+              cropId: targetCropId,
               bypassCropMismatch: bypassCropMismatch,
               isCameraCapture: widget.isCameraCapture,
             );
@@ -100,15 +107,25 @@ class _ResultsScreenState extends State<ResultsScreen> {
       }
 
       await _acceptAndLoadDetails(result);
-    } catch (e) {
+    } catch (e, st) {
       debugPrint('Analysis error: $e');
+      if (kIsWeb) {
+        FlutterError.reportError(
+          FlutterErrorDetails(
+            exception: e,
+            stack: st,
+            library: 'CropSight ResultsScreen',
+            context: ErrorDescription('running inference on web'),
+          ),
+        );
+      }
       if (mounted) {
         setState(() {
           _result = InferenceResult(
             'NotALeaf',
             0.0,
             cropId: targetCropId ?? 'rice',
-            status: ScanStatus.rejectedNotLeaf,
+            status: ScanStatus.uncertainScan,
             rejectReason: LeafRejectReason.decodeFailed,
           );
           _isAnalyzing = false;
@@ -344,12 +361,13 @@ class _ResultsScreenState extends State<ResultsScreen> {
     }
   }
 
-  DiagnosisRecord _buildCurrentRecord() {
+  DiagnosisRecord _buildCurrentRecord({Uint8List? persistedBytes}) {
     final res = _result!;
     return DiagnosisRecord(
       id: _draftId,
       timestamp: _capturedAt,
-      imagePath: widget.imageFile.path,
+      imagePath: widget.imagePath,
+      imageBytes: persistedBytes ?? widget.imageBytes,
       cropType: res.cropId,
       diseaseClass: res.label,
       confidence: res.confidence,
@@ -367,11 +385,44 @@ class _ResultsScreenState extends State<ResultsScreen> {
     );
   }
 
+  static Uint8List _compactForWebStorage(Uint8List rawBytes) {
+    if (rawBytes.lengthInBytes <= 220 * 1024) return rawBytes;
+    final decoded = img.decodeImage(rawBytes);
+    if (decoded == null) return rawBytes;
+    final oriented = img.bakeOrientation(decoded);
+    final longSide = math.max(oriented.width, oriented.height);
+    final scaled = longSide > 720
+        ? img.copyResize(
+            oriented,
+            width: oriented.width >= oriented.height ? 720 : null,
+            height: oriented.height > oriented.width ? 720 : null,
+            interpolation: img.Interpolation.average,
+          )
+        : oriented;
+    return Uint8List.fromList(img.encodeJpg(scaled, quality: 82));
+  }
+
   Future<void> _saveRecord() async {
     if (!mounted || _isSaving || _result == null) return;
     setState(() => _isSaving = true);
 
-    final record = _buildCurrentRecord();
+    Uint8List? bytesToStore;
+    if (kIsWeb &&
+        !widget.imagePath.startsWith('asset:') &&
+        widget.imageBytes != null) {
+      try {
+        bytesToStore = await compute(_compactForWebStorage, widget.imageBytes!);
+      } catch (_) {
+        bytesToStore = widget.imageBytes;
+      }
+    }
+
+    final record = _buildCurrentRecord(
+      persistedBytes: bytesToStore,
+    )..imageBytes = (!kIsWeb && widget.imagePath.isNotEmpty)
+        ? null
+        : (widget.imagePath.startsWith('asset:') ? null : bytesToStore);
+    if (!mounted) return;
     final storage = Provider.of<LocalStorageService>(context, listen: false);
     final lang = Provider.of<LanguageProvider>(context, listen: false);
     await storage.saveRecord(record);
@@ -427,8 +478,12 @@ class _ResultsScreenState extends State<ResultsScreen> {
                 child: Stack(
                   fit: StackFit.expand,
                   children: [
-                    if (widget.imageFile.existsSync())
-                      Image.file(widget.imageFile, fit: BoxFit.cover)
+                    if (mediaExists(widget.imagePath, widget.imageBytes))
+                      buildMediaImage(
+                        imagePath: widget.imagePath,
+                        imageBytes: widget.imageBytes,
+                        fit: BoxFit.cover,
+                      )
                     else
                       Container(color: const Color(0xFF2B3A2C)),
                     Container(color: Colors.black.withValues(alpha: 0.25)),
@@ -611,8 +666,12 @@ class _ResultsScreenState extends State<ResultsScreen> {
                 child: Stack(
                   fit: StackFit.expand,
                   children: [
-                    if (widget.imageFile.existsSync())
-                      Image.file(widget.imageFile, fit: BoxFit.cover)
+                    if (mediaExists(widget.imagePath, widget.imageBytes))
+                      buildMediaImage(
+                        imagePath: widget.imagePath,
+                        imageBytes: widget.imageBytes,
+                        fit: BoxFit.cover,
+                      )
                     else
                       Container(color: const Color(0xFF2B3A2C)),
                     Positioned(

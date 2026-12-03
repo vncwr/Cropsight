@@ -18,7 +18,6 @@ class HomeScreen extends StatelessWidget {
     return Consumer<LanguageProvider>(
       builder: (context, lang, child) {
         TutorialGuide.showOnce(context, 'home', 0, 3);
-        final unifiedLoaded = InferenceService.hasUnifiedModel;
 
         return Scaffold(
           backgroundColor: CropSightTheme.background,
@@ -171,27 +170,47 @@ class HomeScreen extends StatelessWidget {
                                                 ),
                                               ),
                                             ),
-                                            Container(
-                                              padding:
-                                                  const EdgeInsets.symmetric(
-                                                horizontal: 7,
-                                                vertical: 2,
-                                              ),
-                                              decoration: BoxDecoration(
-                                                color: CropSightTheme.brandSoft,
-                                                borderRadius:
-                                                    BorderRadius.circular(999),
-                                              ),
-                                              child: Text(
-                                                unifiedLoaded
-                                                    ? lang.t('unified_8class_badge')
-                                                    : lang.t('dual_model_badge'),
-                                                style: const TextStyle(
-                                                  fontSize: 10,
-                                                  fontWeight: FontWeight.w600,
-                                                  color: CropSightTheme.brand,
-                                                ),
-                                              ),
+                                            ValueListenableBuilder<bool>(
+                                              valueListenable:
+                                                  InferenceService.readyNotifier,
+                                              builder: (context, _, __) {
+                                                final unifiedLoaded =
+                                                    InferenceService
+                                                        .hasUnifiedModel;
+                                                final isLoading =
+                                                    InferenceService
+                                                        .isInitializing;
+                                                return Container(
+                                                  padding: const EdgeInsets
+                                                      .symmetric(
+                                                    horizontal: 7,
+                                                    vertical: 2,
+                                                  ),
+                                                  decoration: BoxDecoration(
+                                                    color:
+                                                        CropSightTheme.brandSoft,
+                                                    borderRadius:
+                                                        BorderRadius.circular(
+                                                            999),
+                                                  ),
+                                                  child: Text(
+                                                    unifiedLoaded
+                                                        ? lang.t(
+                                                            'unified_8class_badge')
+                                                        : isLoading
+                                                            ? 'Loading…'
+                                                            : lang.t(
+                                                                'dual_model_badge'),
+                                                    style: const TextStyle(
+                                                      fontSize: 10,
+                                                      fontWeight:
+                                                          FontWeight.w600,
+                                                      color: CropSightTheme
+                                                          .brand,
+                                                    ),
+                                                  ),
+                                                );
+                                              },
                                             ),
                                           ],
                                         ),

@@ -1,7 +1,7 @@
-import 'dart:io';
 import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
 import 'package:image/image.dart' as img;
+import '../utils/platform_media.dart';
 
 enum LeafRejectReason {
   decodeFailed,
@@ -62,9 +62,18 @@ class LeafValidationResult {
 /// Thresholds are calibrated against real Rice (UCI Rice Leaf Diseases) and Corn
 /// leaf field photos, including leaves held in a farmer's hand.
 class LeafValidationService {
-  static Future<LeafValidationResult> validateFile(File imageFile) async {
+  static Future<LeafValidationResult> validateSource(
+    String imagePath, [
+    Uint8List? imageBytes,
+  ]) async {
     try {
-      final bytes = await imageFile.readAsBytes();
+      final bytes = await readMediaBytes(imagePath, imageBytes);
+      if (bytes == null || bytes.isEmpty) {
+        return const LeafValidationResult(
+          isValidLeaf: false,
+          rejectReason: LeafRejectReason.decodeFailed,
+        );
+      }
       return await compute(validateBytes, bytes);
     } catch (_) {
       return const LeafValidationResult(

@@ -1,11 +1,12 @@
-import 'dart:io';
+import 'dart:async';
 import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:image/image.dart' as img;
-import 'package:flutter_litert/flutter_litert.dart';
 import '../models/crop_catalog.dart';
+import '../utils/platform_media.dart';
 import 'leaf_validation_service.dart';
+import 'litert_session.dart';
 import 'preprocessing.dart';
 
 enum ScanStatus {
@@ -73,13 +74,13 @@ class InferenceResult {
 }
 
 class _LoadedTfliteModel {
-  final Interpreter interpreter;
+  final LiteRtSession session;
   final List<String> labels;
   final List<int> inputShape;
   final List<int> outputShape;
 
   const _LoadedTfliteModel({
-    required this.interpreter,
+    required this.session,
     required this.labels,
     required this.inputShape,
     required this.outputShape,
@@ -93,6 +94,11 @@ class InferenceService {
   static _LoadedTfliteModel? _gatekeeper;
   static bool _gatekeeperChecked = false;
   static String? _lastLoadError;
+  static final Map<String, String> _loadErrors = {};
+  static Set<String>? _bundledAssets;
+  static Future<void>? _initFuture;
+  static bool _isInitializing = false;
+  static final ValueNotifier<bool> readyNotifier = ValueNotifier<bool>(false);
 
   static const String _unifiedModelAsset =
       'assets/model/cropsight_unified_model.tflite';
@@ -110,36 +116,69 @@ class InferenceService {
   static bool get hasUnifiedModel => _unifiedModel != null;
   static bool get hasGatekeeperModel => _gatekeeper != null;
   static bool get hasAnyTfliteModel => _unifiedModel != null || _models.isNotEmpty;
+  static bool get isInitializing => _isInitializing;
   static String? get lastLoadError => _lastLoadError;
   static bool get isAutoDetectFullyTrained =>
       hasUnifiedModel || hasGatekeeperModel;
 
   /// Preloads the unified 6-crop (35-class) TFLite model if bundled; only loads
   /// separate Rice/Corn/Gatekeeper fallback models when the unified model is absent.
-  static Future<void> init() async {
-    final unified = await _loadUnifiedIfPresent();
-    if (unified == null) {
-      for (final crop in CropCatalog.crops.where((c) => c.hasTfliteModel)) {
-        await _loadModelForCrop(crop);
+  /// Deduplicates concurrent calls so UI/background startup and scans never race.
+  static Future<void> init() {
+    if (_initFuture != null) return _initFuture!;
+    _initFuture = _runInit();
+    return _initFuture!;
+  }
+
+  static Future<void> _runInit() async {
+    _isInitializing = true;
+    readyNotifier.value = false;
+    try {
+      final unified = await _loadUnifiedIfPresent();
+      if (unified == null) {
+        for (final crop in CropCatalog.crops.where((c) => c.hasTfliteModel)) {
+          await _loadModelForCrop(crop);
+        }
+        await _loadGatekeeperIfPresent();
       }
-      await _loadGatekeeperIfPresent();
+    } finally {
+      _isInitializing = false;
+      readyNotifier.value = hasAnyTfliteModel;
     }
+  }
+
+  static Future<Set<String>?> _getBundledAssets() async {
+    if (_bundledAssets != null) return _bundledAssets;
+    try {
+      final manifest = await AssetManifest.loadFromAssetBundle(rootBundle);
+      _bundledAssets = manifest.listAssets().toSet();
+    } catch (_) {
+      _bundledAssets = null;
+    }
+    return _bundledAssets;
   }
 
   static Future<_LoadedTfliteModel?> _loadUnifiedIfPresent() async {
     if (_unifiedChecked) return _unifiedModel;
     _unifiedChecked = true;
+    final manifest = await _getBundledAssets();
     try {
-      final loaded = await _loadTfliteAsset(
-            id: 'unified_cropsight',
-            modelPath: _unifiedModelAsset,
-            labelsPath: _unifiedLabelsAsset,
-          ) ??
-          await _loadTfliteAsset(
-            id: 'unified_8class',
-            modelPath: _legacyUnifiedModelAsset,
-            labelsPath: _legacyUnifiedLabelsAsset,
-          );
+      _LoadedTfliteModel? loaded;
+      if (manifest == null || manifest.contains(_unifiedModelAsset)) {
+        loaded = await _loadTfliteAsset(
+          id: 'unified_cropsight',
+          modelPath: _unifiedModelAsset,
+          labelsPath: _unifiedLabelsAsset,
+        );
+      }
+      if (loaded == null &&
+          (manifest == null || manifest.contains(_legacyUnifiedModelAsset))) {
+        loaded = await _loadTfliteAsset(
+          id: 'unified_8class',
+          modelPath: _legacyUnifiedModelAsset,
+          labelsPath: _legacyUnifiedLabelsAsset,
+        );
+      }
       _unifiedModel = loaded;
       return loaded;
     } catch (_) {
@@ -150,6 +189,10 @@ class InferenceService {
   static Future<_LoadedTfliteModel?> _loadGatekeeperIfPresent() async {
     if (_gatekeeperChecked) return _gatekeeper;
     _gatekeeperChecked = true;
+    final manifest = await _getBundledAssets();
+    if (manifest != null && !manifest.contains(_gatekeeperModelAsset)) {
+      return null;
+    }
     try {
       final loaded = await _loadTfliteAsset(
         id: 'crop_gatekeeper',
@@ -168,6 +211,8 @@ class InferenceService {
     final modelPath = crop.modelAssetPath;
     final labelsPath = crop.labelsAssetPath;
     if (modelPath == null || labelsPath == null) return null;
+    final manifest = await _getBundledAssets();
+    if (manifest != null && !manifest.contains(modelPath)) return null;
 
     final loaded = await _loadTfliteAsset(
       id: crop.id,
@@ -186,11 +231,9 @@ class InferenceService {
     required String labelsPath,
   }) async {
     try {
-      final interpreter = await Interpreter.fromAsset(modelPath);
-      interpreter.allocateTensors();
-
-      final inputShape = List<int>.from(interpreter.getInputTensor(0).shape);
-      final outputShape = List<int>.from(interpreter.getOutputTensor(0).shape);
+      final session = await LiteRtSession.fromAsset(modelPath);
+      final inputShape = session.inputShape;
+      final outputShape = session.outputShape;
 
       final labelData = await rootBundle.loadString(labelsPath);
       final labels = labelData
@@ -204,11 +247,13 @@ class InferenceService {
           outputShape[1] != labels.length) {
         _lastLoadError =
             '[$id] invalid labels/outputShape mismatch ($outputShape vs ${labels.length})';
+        _loadErrors[id] = _lastLoadError!;
         debugPrint('CropSight ML $_lastLoadError');
-        interpreter.close();
+        session.close();
         return null;
       }
 
+      _loadErrors.remove(id);
       if (id == 'unified_cropsight') {
         _lastLoadError = null;
       }
@@ -216,36 +261,57 @@ class InferenceService {
         'CropSight ML [$id] initialized: input=$inputShape, output=$outputShape, classes=$labels',
       );
       return _LoadedTfliteModel(
-        interpreter: interpreter,
+        session: session,
         labels: labels,
         inputShape: inputShape,
         outputShape: outputShape,
       );
-    } catch (e) {
-      _lastLoadError = '[$id] $e';
-      debugPrint('CropSight ML [$id] load notice ($modelPath): $e');
+    } catch (e, st) {
+      final errMsg = '[$id] $e';
+      _loadErrors[id] = errMsg;
+      _lastLoadError = _loadErrors['unified_cropsight'] ?? errMsg;
+      debugPrint('CropSight ML [$id] load error ($modelPath): $e');
+      if (kIsWeb) {
+        FlutterError.reportError(
+          FlutterErrorDetails(
+            exception: e,
+            stack: st,
+            library: 'CropSight ML',
+            context: ErrorDescription('loading $modelPath ($id)'),
+          ),
+        );
+      }
       return null;
     }
   }
 
-  /// Backward-compatible Rice TFLite inference entrypoint.
-  static Future<InferenceResult> runInference(File imageFile) {
-    return runAutoInference(imageFile);
-  }
-
-  /// Fully automatic crop + disease + non-leaf inference (no manual crop selection):
+  /// Fully automatic crop + disease + non-leaf inference across native and web:
   /// 1. Pre-inference `LeafValidationService` blocks feet, skin, dark/blank frames, walls.
-  /// 2. Primary: Single-pass 8-class `assets/model/unified_model.tflite` (when bundled)
-  ///    jointly detects `Not_A_Leaf`, Rice diseases, and Corn diseases/Healthy.
-  /// 3. Fallback (until unified 8-class model is added): Optional `crop_gatekeeper.tflite`,
-  ///    otherwise dual Rice + Corn TFLite evaluation that auto-selects when one model is
-  ///    decisively sharper and prompts Rice-vs-Corn confirmation when both are tied.
-  static Future<InferenceResult> runAutoInference(
-    File imageFile, {
+  /// 2. Ensures LiteRT initialization has completed (awaits background web WASM startup if running).
+  /// 3. Primary: Unified 6-crop 35-class EfficientNetV2B2 (`cropsight_unified_model.tflite`).
+  /// 4. Fallback: Optional gatekeeper or dual Rice + Corn evaluation.
+  static Future<InferenceResult> runAutoInferenceSource({
+    String imagePath = '',
+    Uint8List? imageBytes,
     bool isCameraCapture = false,
   }) async {
+    final resolvedBytes = await readMediaBytes(imagePath, imageBytes);
+    if (resolvedBytes == null || resolvedBytes.isEmpty) {
+      return const InferenceResult(
+        'NotALeaf',
+        0.0,
+        cropId: 'rice',
+        isBetaModel: false,
+        status: ScanStatus.rejectedNotLeaf,
+        rejectReason: LeafRejectReason.decodeFailed,
+      );
+    }
+
+    // Wait for any in-flight model initialization (e.g. non-blocking Web startup)
+    await init();
+
     // Stage 1: On-device non-leaf / foot / skin / blank gate
-    final leafCheck = await LeafValidationService.validateFile(imageFile);
+    final leafCheck = await compute(LeafValidationService.validateBytes, resolvedBytes);
     debugPrint(
       'CropSight LeafCheck [auto]: valid=${leafCheck.isValidLeaf} '
       'reason=${leafCheck.rejectReason} ${leafCheck.metrics ?? ''}',
@@ -269,13 +335,13 @@ class InferenceService {
           unified.inputShape.length >= 3 ? unified.inputShape[1] : 224;
       final inputWidth =
           unified.inputShape.length >= 3 ? unified.inputShape[2] : 224;
-      final flatInput = Preprocessing.preprocessImage(
-        imageFile,
+      final flatInput = Preprocessing.preprocessBytes(
+        resolvedBytes,
         width: inputWidth,
         height: inputHeight,
         cropToCenterViewfinder: isCameraCapture,
       );
-      final probs = _runLoadedModelRaw(
+      final probs = await _runLoadedModelRaw(
         model: unified,
         flatInput: flatInput,
         width: inputWidth,
@@ -304,8 +370,8 @@ class InferenceService {
       final ref = riceModel ?? cornModel!;
       final inputHeight = ref.inputShape.length >= 3 ? ref.inputShape[1] : 224;
       final inputWidth = ref.inputShape.length >= 3 ? ref.inputShape[2] : 224;
-      final flatInput = Preprocessing.preprocessImage(
-        imageFile,
+      final flatInput = Preprocessing.preprocessBytes(
+        resolvedBytes,
         width: inputWidth,
         height: inputHeight,
         cropToCenterViewfinder: isCameraCapture,
@@ -314,7 +380,7 @@ class InferenceService {
       // Optional Stage-1 gatekeeper if present
       final gatekeeper = _gatekeeper ?? await _loadGatekeeperIfPresent();
       if (gatekeeper != null) {
-        final gk = _runLoadedModel(
+        final gk = await _runLoadedModel(
           cropId: 'gatekeeper',
           model: gatekeeper,
           flatInput: flatInput,
@@ -335,7 +401,7 @@ class InferenceService {
           );
         }
         if (gkLabel == 'rice' && riceModel != null) {
-          final pred = _runLoadedModel(
+          final pred = await _runLoadedModel(
             cropId: 'rice',
             model: riceModel,
             flatInput: flatInput,
@@ -349,7 +415,7 @@ class InferenceService {
           );
         }
         if (gkLabel == 'corn' && cornModel != null) {
-          final pred = _runLoadedModel(
+          final pred = await _runLoadedModel(
             cropId: 'corn',
             model: cornModel,
             flatInput: flatInput,
@@ -365,7 +431,7 @@ class InferenceService {
       }
 
       final ricePred = riceModel != null
-          ? _runLoadedModel(
+          ? await _runLoadedModel(
               cropId: 'rice',
               model: riceModel,
               flatInput: flatInput,
@@ -374,7 +440,7 @@ class InferenceService {
             )
           : null;
       final cornPred = cornModel != null
-          ? _runLoadedModel(
+          ? await _runLoadedModel(
               cropId: 'corn',
               model: cornModel,
               flatInput: flatInput,
@@ -405,11 +471,13 @@ class InferenceService {
       );
     }
 
-    // On iOS/Android devices, never silently mislabel arbitrary leaves as Rice if
-    // the native TFLite runtime failed to initialize — surface uncertainScan instead.
-    if (Platform.isIOS || Platform.isAndroid) {
+    // On iOS/Android/Web browsers, never silently mislabel arbitrary leaves as Rice if
+    // the LiteRT runtime failed to initialize — surface uncertainScan instead.
+    if (kIsWeb ||
+        defaultTargetPlatform == TargetPlatform.iOS ||
+        defaultTargetPlatform == TargetPlatform.android) {
       debugPrint(
-        'CropSight ML [auto] ERROR: no TFLite model loaded on ${Platform.operatingSystem}. '
+        'CropSight ML [auto] ERROR: no TFLite model loaded on ${kIsWeb ? 'web' : defaultTargetPlatform.name}. '
         'lastLoadError=$_lastLoadError',
       );
       return InferenceResult(
@@ -424,29 +492,39 @@ class InferenceService {
     }
 
     // Desktop/host fallback when native TFLite runtime is unavailable.
-    return _analyzeWithFoliarHeuristic(
-      imageFile,
+    return _analyzeWithFoliarHeuristicBytes(
+      resolvedBytes,
       riceCrop,
       isBeta: false,
       leafMetrics: leafCheck.metrics,
     );
   }
 
-  /// Full 3-stage diagnostic pipeline for an explicitly chosen crop:
-  /// 1. Pre-inference `LeafValidationService` blocks feet, skin, walls, blanks, non-plant items.
-  /// 2. Optional Stage-1 `crop_gatekeeper.tflite` (when bundled) verifies `Not_A_Crop` & crop ID.
-  /// 3. Runs the selected crop model + entropy/confidence gate + dual-model cross-crop check
-  ///    between Rice and Corn to catch scanning a Rice leaf while Corn is selected (or vice versa).
-  static Future<InferenceResult> runInferenceForCrop(
-    File imageFile,
-    String cropId, {
+  /// Full 3-stage diagnostic pipeline for an explicitly chosen crop across native and web.
+  static Future<InferenceResult> runInferenceForCropSource({
+    String imagePath = '',
+    Uint8List? imageBytes,
+    required String cropId,
     bool bypassCropMismatch = false,
     bool isCameraCapture = false,
   }) async {
     final crop = CropCatalog.cropById(cropId);
+    final resolvedBytes = await readMediaBytes(imagePath, imageBytes);
+    if (resolvedBytes == null || resolvedBytes.isEmpty) {
+      return InferenceResult(
+        'NotALeaf',
+        0.0,
+        cropId: crop.id,
+        isBetaModel: crop.isBeta,
+        status: ScanStatus.rejectedNotLeaf,
+        rejectReason: LeafRejectReason.decodeFailed,
+      );
+    }
+
+    await init();
 
     // Stage 1: On-device non-leaf / foot / skin / blank gate
-    final leafCheck = await LeafValidationService.validateFile(imageFile);
+    final leafCheck = await compute(LeafValidationService.validateBytes, resolvedBytes);
     debugPrint(
       'CropSight LeafCheck [${crop.id}]: valid=${leafCheck.isValidLeaf} '
       'reason=${leafCheck.rejectReason} ${leafCheck.metrics ?? ''}',
@@ -470,13 +548,13 @@ class InferenceService {
           unified.inputShape.length >= 3 ? unified.inputShape[1] : 224;
       final inputWidth =
           unified.inputShape.length >= 3 ? unified.inputShape[2] : 224;
-      final flatInput = Preprocessing.preprocessImage(
-        imageFile,
+      final flatInput = Preprocessing.preprocessBytes(
+        resolvedBytes,
         width: inputWidth,
         height: inputHeight,
         cropToCenterViewfinder: isCameraCapture,
       );
-      final probs = _runLoadedModelRaw(
+      final probs = await _runLoadedModelRaw(
         model: unified,
         flatInput: flatInput,
         width: inputWidth,
@@ -499,8 +577,8 @@ class InferenceService {
         final inputWidth =
             loaded.inputShape.length >= 3 ? loaded.inputShape[2] : 224;
 
-        final flatInput = Preprocessing.preprocessImage(
-          imageFile,
+        final flatInput = Preprocessing.preprocessBytes(
+          resolvedBytes,
           width: inputWidth,
           height: inputHeight,
           cropToCenterViewfinder: isCameraCapture,
@@ -509,7 +587,7 @@ class InferenceService {
         // Stage 2 (optional): dedicated Stage-1 gatekeeper TFLite if bundled
         final gatekeeper = await _loadGatekeeperIfPresent();
         if (gatekeeper != null && !bypassCropMismatch) {
-          final gkSummary = _runLoadedModel(
+          final gkSummary = await _runLoadedModel(
             cropId: 'gatekeeper',
             model: gatekeeper,
             flatInput: flatInput,
@@ -536,14 +614,14 @@ class InferenceService {
             final peerModel =
                 _models[peerCrop.id] ?? await _loadModelForCrop(peerCrop);
             if (peerModel != null) {
-              final selectedPred = _runLoadedModel(
+              final selectedPred = await _runLoadedModel(
                 cropId: crop.id,
                 model: loaded,
                 flatInput: flatInput,
                 width: inputWidth,
                 height: inputHeight,
               );
-              final peerPred = _runLoadedModel(
+              final peerPred = await _runLoadedModel(
                 cropId: peerCrop.id,
                 model: peerModel,
                 flatInput: flatInput,
@@ -565,7 +643,7 @@ class InferenceService {
         }
 
         // Stage 3: Run selected TFLite model
-        final selectedPred = _runLoadedModel(
+        final selectedPred = await _runLoadedModel(
           cropId: crop.id,
           model: loaded,
           flatInput: flatInput,
@@ -584,7 +662,7 @@ class InferenceService {
             final peerModel =
                 _models[peerCrop.id] ?? await _loadModelForCrop(peerCrop);
             if (peerModel != null) {
-              peerPred = _runLoadedModel(
+              peerPred = await _runLoadedModel(
                 cropId: peerCrop.id,
                 model: peerModel,
                 flatInput: flatInput,
@@ -612,45 +690,40 @@ class InferenceService {
       }
 
       // Desktop/host fallback when native TFLite runtime is unavailable.
-      return _analyzeWithFoliarHeuristic(
-        imageFile,
+      return _analyzeWithFoliarHeuristicBytes(
+        resolvedBytes,
         crop,
         isBeta: false,
         leafMetrics: leafCheck.metrics,
       );
     }
 
-    return _analyzeWithFoliarHeuristic(
-      imageFile,
+    return _analyzeWithFoliarHeuristicBytes(
+      resolvedBytes,
       crop,
       isBeta: true,
       leafMetrics: leafCheck.metrics,
     );
   }
 
-  static List<double> _runLoadedModelRaw({
+  static Future<List<double>> _runLoadedModelRaw({
     required _LoadedTfliteModel model,
     required Float32List flatInput,
     required int width,
     required int height,
-  }) {
-    final reshapedInput = flatInput.reshape([1, height, width, 3]);
+  }) async {
     final classCount = model.labels.length;
-    final output = List.filled(classCount, 0.0).reshape([1, classCount]);
-
-    model.interpreter.run(reshapedInput, output);
-
-    return (output[0] as List).cast<double>();
+    return model.session.run(flatInput, height, width, classCount);
   }
 
-  static ModelPredictionSummary _runLoadedModel({
+  static Future<ModelPredictionSummary> _runLoadedModel({
     required String cropId,
     required _LoadedTfliteModel model,
     required Float32List flatInput,
     required int width,
     required int height,
-  }) {
-    final probabilities = _runLoadedModelRaw(
+  }) async {
+    final probabilities = await _runLoadedModelRaw(
       model: model,
       flatInput: flatInput,
       width: width,
@@ -1108,14 +1181,13 @@ class InferenceService {
     return (labels[maxIndex], safeConf);
   }
 
-  static Future<InferenceResult> _analyzeWithFoliarHeuristic(
-    File imageFile,
+  static Future<InferenceResult> _analyzeWithFoliarHeuristicBytes(
+    Uint8List bytes,
     CropModule crop, {
     required bool isBeta,
     LeafValidationMetrics? leafMetrics,
   }) async {
     try {
-      final bytes = await imageFile.readAsBytes();
       final metrics = await compute(_extractFoliarMetrics, bytes);
       final res = classifyFoliarMetrics(crop.id, metrics, isBeta: isBeta);
       return InferenceResult(

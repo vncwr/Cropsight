@@ -1,18 +1,22 @@
-import 'dart:io';
 import 'dart:math' as math;
 import 'dart:typed_data';
 import 'package:image/image.dart' as img;
+import '../utils/platform_media.dart';
 
 class Preprocessing {
-  static Float32List preprocessImage(
-    File imageFile, {
+  static Future<Float32List> preprocessSource(
+    String imagePath, {
+    Uint8List? imageBytes,
     int width = 224,
     int height = 224,
     bool cropToCenterViewfinder = false,
-  }) {
-    final imageBytes = imageFile.readAsBytesSync();
+  }) async {
+    final resolved = await readMediaBytes(imagePath, imageBytes);
+    if (resolved == null || resolved.isEmpty) {
+      throw Exception('Failed to read image source');
+    }
     return preprocessBytes(
-      imageBytes,
+      resolved,
       width: width,
       height: height,
       cropToCenterViewfinder: cropToCenterViewfinder,

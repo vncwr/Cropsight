@@ -1,9 +1,8 @@
-import 'dart:io';
 import 'package:camera/camera.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
-import 'package:path_provider/path_provider.dart';
 import 'package:provider/provider.dart';
 import '../localization/language_provider.dart';
 import '../main.dart';
@@ -40,6 +39,14 @@ class _CameraScreenState extends State<CameraScreen>
   }
 
   Future<void> _initCamera() async {
+    if (kIsWeb && cameras.isEmpty) {
+      try {
+        cameras = await availableCameras();
+      } catch (e) {
+        debugPrint('Web camera discovery notice: $e');
+      }
+    }
+
     if (cameras.isEmpty) {
       if (mounted) setState(() => _cameraUnavailable = true);
       return;
@@ -83,8 +90,13 @@ class _CameraScreenState extends State<CameraScreen>
     _scanController.repeat(reverse: true);
     try {
       final XFile file = await _controller!.takePicture();
+      final bytes = await file.readAsBytes();
       if (!mounted) return;
-      _navigateToResults(File(file.path), isCameraCapture: true);
+      _navigateToResults(
+        imagePath: kIsWeb ? '' : file.path,
+        imageBytes: bytes,
+        isCameraCapture: true,
+      );
     } catch (e) {
       debugPrint('Capture error: $e');
       if (mounted) {
@@ -100,7 +112,12 @@ class _CameraScreenState extends State<CameraScreen>
     final picker = ImagePicker();
     final pickedFile = await picker.pickImage(source: ImageSource.gallery);
     if (pickedFile != null && mounted) {
-      _navigateToResults(File(pickedFile.path));
+      final bytes = await pickedFile.readAsBytes();
+      if (!mounted) return;
+      _navigateToResults(
+        imagePath: kIsWeb ? '' : pickedFile.path,
+        imageBytes: bytes,
+      );
     }
   }
 
@@ -110,19 +127,15 @@ class _CameraScreenState extends State<CameraScreen>
     _scanController.repeat(reverse: true);
     try {
       final byteData = await rootBundle.load(item.assetPath);
-      final tempDir = await getTemporaryDirectory();
-      final fileName =
-          'sample_${item.cropId}_${DateTime.now().millisecondsSinceEpoch}.jpg';
-      final file = File('${tempDir.path}/$fileName');
-      await file.writeAsBytes(
-        byteData.buffer.asUint8List(
-          byteData.offsetInBytes,
-          byteData.lengthInBytes,
-        ),
-        flush: true,
+      final bytes = byteData.buffer.asUint8List(
+        byteData.offsetInBytes,
+        byteData.lengthInBytes,
       );
       if (!mounted) return;
-      _navigateToResults(file);
+      _navigateToResults(
+        imagePath: 'asset:${item.assetPath}',
+        imageBytes: bytes,
+      );
     } catch (e) {
       debugPrint('Sample load error: $e');
     } finally {
@@ -131,12 +144,17 @@ class _CameraScreenState extends State<CameraScreen>
     }
   }
 
-  void _navigateToResults(File image, {bool isCameraCapture = false}) {
+  void _navigateToResults({
+    String imagePath = '',
+    Uint8List? imageBytes,
+    bool isCameraCapture = false,
+  }) {
     Navigator.push(
       context,
       MaterialPageRoute(
         builder: (_) => ResultsScreen(
-          imageFile: image,
+          imagePath: imagePath,
+          imageBytes: imageBytes,
           isCameraCapture: isCameraCapture,
         ),
       ),
@@ -167,7 +185,6 @@ class _CameraScreenState extends State<CameraScreen>
   @override
   Widget build(BuildContext context) {
     final lang = Provider.of<LanguageProvider>(context);
-    final unifiedLoaded = InferenceService.hasUnifiedModel;
 
     if (_isCameraInitialized || _cameraUnavailable) {
       TutorialGuide.showOnce(context, 'camera', 2, 4);
@@ -351,42 +368,62 @@ class _CameraScreenState extends State<CameraScreen>
             left: 0,
             right: 0,
             child: Center(
-              child: Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 5,
-                ),
-                decoration: BoxDecoration(
-                  color: Colors.black.withValues(alpha: 0.58),
-                  borderRadius: BorderRadius.circular(999),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(
-                      unifiedLoaded || InferenceService.hasAnyTfliteModel
-                          ? Icons.memory
-                          : Icons.warning_amber_rounded,
-                      size: 14,
-                      color: unifiedLoaded || InferenceService.hasAnyTfliteModel
-                          ? Colors.white
-                          : const Color(0xFFFFCA28),
+              child: ValueListenableBuilder<bool>(
+                valueListenable: InferenceService.readyNotifier,
+                builder: (context, _, __) {
+                  final unifiedLoaded = InferenceService.hasUnifiedModel;
+                  final anyLoaded = InferenceService.hasAnyTfliteModel;
+                  final isLoading = InferenceService.isInitializing;
+                  return Container(
+                    constraints: const BoxConstraints(maxWidth: 340),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 5,
                     ),
-                    const SizedBox(width: 6),
-                    Text(
-                      unifiedLoaded
-                          ? lang.t('unified_model_ready')
-                          : InferenceService.hasAnyTfliteModel
-                              ? lang.t('auto_model_ready')
-                              : 'AI model offline (check logs)',
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 11,
-                        fontWeight: FontWeight.w500,
-                      ),
+                    decoration: BoxDecoration(
+                      color: Colors.black.withValues(alpha: 0.58),
+                      borderRadius: BorderRadius.circular(999),
                     ),
-                  ],
-                ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          unifiedLoaded || anyLoaded
+                              ? Icons.memory
+                              : isLoading
+                                  ? Icons.hourglass_top
+                                  : Icons.warning_amber_rounded,
+                          size: 14,
+                          color: unifiedLoaded || anyLoaded
+                              ? Colors.white
+                              : const Color(0xFFFFCA28),
+                        ),
+                        const SizedBox(width: 6),
+                        Flexible(
+                          child: Text(
+                            unifiedLoaded
+                                ? lang.t('unified_model_ready')
+                                : anyLoaded
+                                    ? lang.t('auto_model_ready')
+                                    : isLoading
+                                        ? 'Loading Edge-AI model…'
+                                        : (InferenceService.lastLoadError !=
+                                                null
+                                            ? 'AI offline: ${InferenceService.lastLoadError}'
+                                            : 'AI model offline (check logs)'),
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 11,
+                              fontWeight: FontWeight.w500,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  );
+                },
               ),
             ),
           ),

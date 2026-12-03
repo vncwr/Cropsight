@@ -1,20 +1,22 @@
-import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:image/image.dart' as img;
 import 'package:provider/provider.dart';
 import '../../localization/language_provider.dart';
+import '../../utils/platform_media.dart';
 
 /// Generates an on-device saliency attention heatmap overlay showing where foliar
 /// pathogen lesions are clustered (Grad-CAM proxy visualizer).
 class LesionAttentionViewer extends StatefulWidget {
-  final File imageFile;
+  final String imagePath;
+  final Uint8List? imageBytes;
   final String diseaseClass;
   final Key? toggleButtonKey;
 
   const LesionAttentionViewer({
     super.key,
-    required this.imageFile,
+    required this.imagePath,
+    this.imageBytes,
     required this.diseaseClass,
     this.toggleButtonKey,
   });
@@ -36,7 +38,12 @@ class _LesionAttentionViewerState extends State<LesionAttentionViewer> {
 
     setState(() => _isGenerating = true);
     try {
-      final rawBytes = await widget.imageFile.readAsBytes();
+      final rawBytes =
+          await readMediaBytes(widget.imagePath, widget.imageBytes);
+      if (rawBytes == null || rawBytes.isEmpty) {
+        if (mounted) setState(() => _isGenerating = false);
+        return;
+      }
       final processedBytes = await compute(_processHeatmapIsolate, rawBytes);
 
       if (mounted) {
@@ -106,7 +113,7 @@ class _LesionAttentionViewerState extends State<LesionAttentionViewer> {
   @override
   Widget build(BuildContext context) {
     final lang = Provider.of<LanguageProvider>(context);
-    final fileExists = widget.imageFile.existsSync();
+    final fileExists = mediaExists(widget.imagePath, widget.imageBytes);
 
     return ClipRRect(
       borderRadius: BorderRadius.circular(8),
@@ -124,8 +131,9 @@ class _LesionAttentionViewerState extends State<LesionAttentionViewer> {
               )
             else
               AnimatedCrossFade(
-                firstChild: Image.file(
-                  widget.imageFile,
+                firstChild: buildMediaImage(
+                  imagePath: widget.imagePath,
+                  imageBytes: widget.imageBytes,
                   height: 280,
                   width: double.infinity,
                   fit: BoxFit.cover,

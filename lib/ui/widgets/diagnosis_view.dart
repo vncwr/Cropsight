@@ -1,4 +1,3 @@
-import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
@@ -82,7 +81,8 @@ class _DiagnosisViewState extends State<DiagnosisView> {
         children: [
           // 1. Leaf photo with AI Attention Heatmap toggle
           LesionAttentionViewer(
-            imageFile: File(record.imagePath),
+            imagePath: record.imagePath,
+            imageBytes: record.imageBytes,
             diseaseClass: record.diseaseClass,
             toggleButtonKey: widget.mode == DiagnosisViewMode.result
                 ? TutorialGuide.resultsHeatmapKey

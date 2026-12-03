@@ -1,7 +1,10 @@
+import 'dart:typed_data';
+
 class DiagnosisRecord {
   String id;
   DateTime timestamp;
   String imagePath;
+  Uint8List? imageBytes;
   String cropType;
   String diseaseClass;
   double confidence;
@@ -25,6 +28,7 @@ class DiagnosisRecord {
     required this.id,
     required this.timestamp,
     required this.imagePath,
+    this.imageBytes,
     required this.cropType,
     required this.diseaseClass,
     required this.confidence,
@@ -46,6 +50,7 @@ class DiagnosisRecord {
       'id': id,
       'timestamp': timestamp.toIso8601String(),
       'imagePath': imagePath,
+      if (imageBytes != null) 'imageBytes': imageBytes,
       'cropType': cropType,
       'diseaseClass': diseaseClass,
       'confidence': confidence,
@@ -64,10 +69,19 @@ class DiagnosisRecord {
   }
 
   factory DiagnosisRecord.fromMap(Map<dynamic, dynamic> map) {
+    final rawBytes = map['imageBytes'];
+    Uint8List? decodedBytes;
+    if (rawBytes is Uint8List) {
+      decodedBytes = rawBytes;
+    } else if (rawBytes is List) {
+      decodedBytes = Uint8List.fromList(rawBytes.cast<int>());
+    }
+
     return DiagnosisRecord(
       id: map['id'] as String,
       timestamp: DateTime.parse(map['timestamp'] as String),
-      imagePath: map['imagePath'] as String,
+      imagePath: (map['imagePath'] as String?) ?? '',
+      imageBytes: decodedBytes,
       cropType: (map['cropType'] as String?) ?? 'rice',
       diseaseClass: map['diseaseClass'] as String,
       confidence: (map['confidence'] as num).toDouble(),

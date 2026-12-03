@@ -1,13 +1,12 @@
-import 'dart:io';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
-import 'package:path_provider/path_provider.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
 import '../diagnosis/severity_service.dart';
 import '../models/crop_catalog.dart';
 import '../storage/diagnosis_record.dart';
+import '../utils/platform_media.dart';
 
 class PdfReportService {
   static String suggestedFileName(DiagnosisRecord record) {
@@ -36,8 +35,10 @@ class PdfReportService {
     }
 
     pw.MemoryImage? specimenImage;
-    if (record.imagePath.isNotEmpty && File(record.imagePath).existsSync()) {
-      specimenImage = pw.MemoryImage(File(record.imagePath).readAsBytesSync());
+    final specimenBytes =
+        await readMediaBytes(record.imagePath, record.imageBytes);
+    if (specimenBytes != null && specimenBytes.isNotEmpty) {
+      specimenImage = pw.MemoryImage(specimenBytes);
     }
 
     final crop = CropCatalog.cropForRecord(
@@ -506,16 +507,9 @@ class PdfReportService {
     );
   }
 
-  static Future<File> saveReportToDevice(DiagnosisRecord record) async {
+  static Future<String> saveReportToDevice(DiagnosisRecord record) async {
     final bytes = await buildReportBytes(record);
-    final dir = await getApplicationDocumentsDirectory();
-    final reportsDir = Directory('${dir.path}/CropSight_Reports');
-    if (!reportsDir.existsSync()) {
-      await reportsDir.create(recursive: true);
-    }
-    final file = File('${reportsDir.path}/${suggestedFileName(record)}');
-    await file.writeAsBytes(bytes, flush: true);
-    return file;
+    return savePdfReport(bytes: bytes, filename: suggestedFileName(record));
   }
 
   static PdfColor _pdfSeverityColor(String level) {

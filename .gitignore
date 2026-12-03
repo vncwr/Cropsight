@@ -128,10 +128,22 @@ yarn-error.log*
 .pnpm-debug.log*
 backend/node_modules/
 
-# Environment secrets
+# Environment & platform secrets
 .env
 .env.*
 !.env.example
+**/.vercel/
 
+# Private academic docs & Word lock files (keep personal CV data local)
+~$*
+docs/
+
+# Local build outputs & binaries (publish APKs/IPAs via GitHub Releases)
 *.apk
+*.ipa
+.pub-cache-offline/
+screen.png
+corn_model.tflite
+corn_labels.txt
+windows/flutter/ephemeral/
 
